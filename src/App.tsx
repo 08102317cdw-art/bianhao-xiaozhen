@@ -8,6 +8,8 @@ import { loadSave, writeSave, type SaveData } from "./game/storage.ts";
 import type { Faction, GameState, RoleId, Scenario } from "./game/types.ts";
 import { Play } from "./ui/Play.tsx";
 import { RoleCard, RoleGlyph } from "./ui/glyphs.tsx";
+import townMap from "./assets/town-map.jpg";
+import stageArt from "./assets/stage-art.jpg";
 import "./ui/shell.css";
 
 const factions: Faction[] = ["town", "neutral", "evil"];
@@ -189,7 +191,7 @@ function MapScreen({
   onSkirmish: (seed: number) => void;
 }) {
   const nodes = [
-    { id: "tutorial", label: "教学", title: tutorial.title, scenario: tutorial, open: true, done: save.tutorialDone },
+    { id: "tutorial", label: "入门", title: tutorial.title, scenario: tutorial, open: true, done: save.tutorialDone },
     ...campaign.map((scenario, index) => ({
       id: scenario.id,
       label: `1-${index + 1}`,
@@ -200,13 +202,16 @@ function MapScreen({
     })),
   ];
   const next = nodes.find((node) => node.open && !node.done);
+  const inProgress = continueMatch?.scenario.id;
+  const currentId = nodes.some((node) => node.id === inProgress) ? inProgress : next?.id;
   const cleared = nodes.filter((node) => node.id !== "tutorial" && node.done).length;
   return (
     <main className="shell-width shell-main">
       <section className="archive-hero" aria-labelledby="archive-title">
+        <img className="archive-scene" src={townMap} alt="" fetchPriority="high" />
         <div className="archive-hero-copy">
           <h1 id="archive-title">巡夜案卷</h1>
-          <p>作为镇长，核对编号人物的口供与行踪，找出潜伏的黑手党。</p>
+          <p>核对口供，找出黑手党。</p>
           <div className="archive-hero-actions">
             {continueMatch ? (
               <>
@@ -225,38 +230,40 @@ function MapScreen({
             )}
           </div>
         </div>
-        <div className="archive-scene" aria-hidden="true">
-          <span className="archive-moon" />
-          <span className="archive-ridge ridge-far" /><span className="archive-ridge ridge-near" />
-          <span className="archive-house house-left" /><span className="archive-house house-center" /><span className="archive-house house-right" />
-          <span className="archive-lantern" />
-        </div>
       </section>
 
       <section className="archive-section" aria-labelledby="campaign-title">
         <div className="archive-section-heading">
-          <h2 id="campaign-title">关卡</h2>
-          <span>主线已通关 {cleared} / {campaign.length}</span>
+          <h2 id="campaign-title">主线关卡</h2>
+          <span><span className="archive-progress">{cleared} / {campaign.length}</span> 已通关</span>
         </div>
         <ol className="archive-grid">
-          {nodes.map((node) => (
-            <li key={node.id}>
-              <button
-                type="button"
-                className={`archive-card${node.id === next?.id ? " is-next" : ""}`}
-                data-status={node.done ? "done" : node.open ? "open" : "locked"}
-                disabled={!node.open}
-                onClick={() => onOpen(node.scenario)}
-              >
-                <span className="archive-card-meta">
-                  <span className="archive-id">{node.label}</span>
-                  {node.done ? <span className="archive-state">已通关</span> : !node.open ? <span className="archive-state">未解锁</span> : null}
-                </span>
-                <strong>{node.title}</strong>
-                <span className="archive-subtitle">{node.scenario.subtitle}</span>
-              </button>
-            </li>
-          ))}
+          {nodes.map((node, index) => {
+            const current = node.id === currentId;
+            return (
+              <li key={node.id}>
+                <button
+                  type="button"
+                  className="archive-card"
+                  data-status={node.done ? "done" : node.open ? "open" : "locked"}
+                  aria-current={current ? "step" : undefined}
+                  disabled={!node.open}
+                  onClick={() => onOpen(node.scenario)}
+                >
+                  <span className="archive-card-art">
+                    <StagePreview index={index} />
+                    <span className="archive-card-meta">
+                      <span className="archive-id">{node.label}</span>
+                      {node.id === inProgress ? <span className="archive-state is-active">在查</span> : null}
+                      {node.done && node.id !== inProgress ? <span className="archive-state is-done"><span aria-hidden="true">✓</span><span className="archive-sr-only">已通关</span></span> : null}
+                      {!node.open ? <span className="archive-state is-locked"><span className="archive-lock" aria-hidden="true" /><span className="archive-sr-only">未解锁</span></span> : null}
+                    </span>
+                  </span>
+                  <strong>{node.title}</strong>
+                </button>
+              </li>
+            );
+          })}
         </ol>
       </section>
 
@@ -265,7 +272,7 @@ function MapScreen({
           <span className="free-night-icon" aria-hidden="true"><RoleGlyph role="medium" light /></span>
           <div>
             <h2 id="free-night-title">自由夜巡</h2>
-            <p>{save.tutorialDone ? "按种子生成一局。同一枚种子的名册与行动相同。" : "通关教学后解锁。"}</p>
+            <p>{save.tutorialDone ? "同一种子 · 同一局" : "通关教学后解锁"}</p>
           </div>
         </div>
         {save.tutorialDone ? (
@@ -280,6 +287,15 @@ function MapScreen({
         ) : null}
       </section>
     </main>
+  );
+}
+
+function StagePreview({ index }: { index: number }) {
+  const position = `${(index % 3) * 50}% ${Math.floor(index / 3) * 50}%`;
+  return (
+    <span className="stage-preview" aria-hidden="true">
+      <span className="stage-preview-tile" style={{ backgroundImage: `url(${stageArt})`, backgroundPosition: position }} />
+    </span>
   );
 }
 
@@ -326,15 +342,25 @@ function Briefing({ scenario, onBack, onStart }: { scenario: Scenario; onBack: (
     bucket.set(player.role, (bucket.get(player.role) ?? 0) + 1);
     groups.set(faction, bucket);
   }
+  const campaignIndex = campaign.findIndex((level) => level.id === scenario.id);
+  const artIndex = scenario.id === tutorial.id ? 0 : campaignIndex < 0 ? null : campaignIndex + 1;
   return (
     <ShellSheet
       title={scenario.title}
       onDismiss={onBack}
       actions={<><button className="btn ghost" type="button" onClick={onBack}>返回</button><button className="btn go" type="button" onClick={onStart}>开始游戏</button></>}
     >
-      <p className="briefing-copy">{scenario.briefing}</p>
+      <div className="briefing-overview">
+        <div className="briefing-art" aria-hidden="true">
+          {artIndex === null ? <img src={townMap} alt="" /> : <StagePreview index={artIndex} />}
+        </div>
+        <details className="briefing-details" open={scenario.mode === "tutorial"}>
+          <summary>{scenario.mode === "skirmish" ? `${scenario.subtitle} · 夜巡规则` : scenario.subtitle}</summary>
+          <p className="briefing-copy">{scenario.briefing}</p>
+        </details>
+      </div>
       <div className="briefing-roster">
-        <h3>本局名册</h3>
+        <div className="briefing-roster-heading"><h3>本局名册</h3><span>{scenario.players.length} 人</span></div>
         {factions.map((faction) => {
           const bucket = groups.get(faction);
           if (!bucket) return null;

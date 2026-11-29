@@ -11,10 +11,14 @@
 .role-glyph .glyph-wash { fill: var(--glyph-detail-color); opacity: .17; stroke: none; }
 
 .rcard {
-  --tile-paper: #ecdbaf;
-  --tile-edge: #b99b62;
+  --tile-paper: #e8d4aa;
+  --tile-light: #fff2d3;
+  --tile-edge: #bda474;
   --tile-ink: #362b20;
   --tile-stamp: #815120;
+  --tile-fiber: #87663014;
+  --tile-frame: #8a632a6b;
+  --tile-emblem: #a6753327;
   --glyph-ink: var(--tile-ink);
   --glyph-accent: var(--tile-stamp);
   position: relative;
@@ -33,38 +37,64 @@
   border: 1px solid var(--tile-edge);
   border-radius: var(--card-radius, 9px);
   background:
-    radial-gradient(ellipse at 50% 33%, #ffffff52, transparent 73%),
+    repeating-linear-gradient(174deg, var(--tile-fiber) 0 1px, transparent 1px 5px),
+    radial-gradient(ellipse at 43% 24%, var(--tile-light), transparent 78%),
     var(--tile-paper);
-  box-shadow: 0 2px 4px #0005;
+  box-shadow: inset 0 1px #ffffff69, inset 0 -2px var(--tile-fiber), 0 3px 6px #070e136b;
 }
-.rcard::before {
-  content: "";
+.rcard-rim {
   position: absolute;
   z-index: -1;
   inset: var(--card-inset, 3px);
-  border: 1px solid var(--tile-edge);
-  border-radius: inherit;
-  opacity: .6;
+  border: 1px solid var(--tile-frame);
+  border-radius: calc(var(--card-radius, 9px) - 3px);
   pointer-events: none;
 }
+.rcard-rim::before, .rcard-rim::after {
+  content: "";
+  position: absolute;
+  width: clamp(5px, 16%, 15px);
+  aspect-ratio: 1;
+  border: solid var(--tile-frame);
+}
+.rcard-rim::before { top: 2px; left: 2px; border-width: 1px 0 0 1px; border-top-left-radius: 2px; }
+.rcard-rim::after { bottom: 2px; right: 2px; border-width: 0 1px 1px 0; border-bottom-right-radius: 2px; }
 .rcard.neutral {
-  --tile-paper: #c9ddd3;
+  --tile-paper: #bfd5c9;
+  --tile-light: #e9f0d9;
   --tile-edge: #8aa9a1;
   --tile-ink: #253e3b;
   --tile-stamp: #3d6a63;
+  --tile-fiber: #37696012;
+  --tile-frame: #3d6a636e;
+  --tile-emblem: #507f6f2b;
 }
 .rcard.evil {
-  --tile-paper: #e6bab0;
-  --tile-edge: #bb8274;
+  --tile-paper: #dbaca0;
+  --tile-light: #f5ddcd;
+  --tile-edge: #b87869;
   --tile-ink: #452b29;
   --tile-stamp: #923f36;
+  --tile-fiber: #922d2617;
+  --tile-frame: #8d402967;
+  --tile-emblem: #9c433b26;
 }
 .rcard.unknown {
-  --tile-paper: #24353e;
-  --tile-edge: #4d6169;
+  --tile-paper: #1e3039;
+  --tile-light: #344a51;
+  --tile-edge: #546a70;
   --tile-ink: #e7dbbf;
-  --tile-stamp: #a9bac0;
-  background: radial-gradient(ellipse at 50% 42%, #45575d, transparent 81%), var(--tile-paper);
+  --tile-stamp: #dac9a4;
+  --tile-fiber: #e5cd9210;
+  --tile-frame: #bca97974;
+  --tile-emblem: #879b8c29;
+  --glyph-light-accent: #dfbb80;
+  grid-template-rows: 0 minmax(0, 1fr) auto;
+  background:
+    repeating-linear-gradient(135deg, var(--tile-fiber) 0 1px, transparent 1px 6px),
+    radial-gradient(ellipse at 50% 42%, var(--tile-light), transparent 80%),
+    var(--tile-paper);
+  box-shadow: inset 0 1px #b3c1bb40, inset 0 -2px #080f1750, 0 3px 6px #070e136b;
 }
 
 .rcard-title, .rcard-seat {
@@ -77,8 +107,41 @@
   overflow-wrap: anywhere;
   line-height: 1.1;
 }
-.rcard-title { font-size: var(--card-title-size, 12px); font-weight: 800; }
-.rcard-seat { color: var(--tile-stamp); font-size: var(--card-seat-size, 11px); font-weight: 700; }
+.rcard-title { grid-row: 1; font-size: var(--card-title-size, 12px); font-weight: 800; }
+.rcard-seat {
+  grid-row: 3;
+  min-width: 1.55em;
+  padding: 1px 4px;
+  color: var(--tile-ink);
+  background: var(--tile-emblem);
+  border-block: 1px solid var(--tile-frame);
+  border-radius: 2px;
+  font-size: var(--card-seat-size, 11px);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.rcard-emblem {
+  grid-row: 2;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(100%, calc(var(--card-icon, 42px) + 7px));
+  min-width: 0;
+}
+.rcard-emblem::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: 100%;
+  aspect-ratio: 1;
+  border: 1px solid var(--tile-frame);
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--tile-emblem) 20%, transparent 85%);
+}
+.rcard.town .rcard-emblem::before { border-radius: 13%; transform: rotate(45deg) scale(.78); }
+.rcard.neutral .rcard-emblem::before { border-style: dashed; }
+.rcard.evil .rcard-emblem::before { border-radius: 19%; transform: rotate(-7deg) scale(.88); }
+.rcard.unknown .rcard-emblem::before { border: 3px double var(--tile-frame); }
 .rcard .role-glyph {
   width: var(--card-icon, 42px);
   height: var(--card-icon, 42px);
@@ -123,6 +186,7 @@
   --card-seal-offset: 14px;
   --card-seal: 8px;
 }
+.rcard.big .rcard-seat { padding-inline: 7px; }
 .rcard.dead::after {
   content: "";
   position: absolute;
