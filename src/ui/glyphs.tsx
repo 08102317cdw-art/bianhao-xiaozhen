@@ -1,172 +1,137 @@
+import type { ReactNode } from "react";
+import { factionLabel } from "../game/roles.ts";
 import type { Faction, RoleId } from "../game/types.ts";
+import "./glyphs.css";
+
+const GLYPHS: Record<RoleId | "unknown", ReactNode> = {
+  inspector: <>
+    <path className="glyph-wash" d="M11 19h38v25H28l-9 8v-8h-8z" />
+    <path d="M15 19h34a4 4 0 0 1 4 4v17a4 4 0 0 1-4 4H29L19 52v-8h-4a4 4 0 0 1-4-4V23a4 4 0 0 1 4-4z" />
+    <path className="glyph-detail" d="M23 30h18m-18 6h11" />
+  </>,
+  doctor: <>
+    <circle className="glyph-wash" cx="32" cy="32" r="18" />
+    <circle cx="32" cy="32" r="18" />
+    <path className="glyph-detail" d="M29 22h6v7h7v6h-7v7h-6v-7h-7v-6h7z" />
+  </>,
+  watcher: <>
+    <path d="M7 32c8-10 17-14 25-14s17 4 25 14c-8 10-17 14-25 14S15 42 7 32z" />
+    <circle className="glyph-wash" cx="32" cy="32" r="9" />
+    <circle cx="32" cy="32" r="9" />
+    <path className="glyph-detail" d="m32 27 4 5-4 5-4-5z" />
+  </>,
+  tracker: <>
+    <path d="M16 46c5-13 8-22 17-22s8 14 15 14c3 0 6-2 8-5" />
+    <path d="m48 33 8 0-2 8" />
+    <circle className="glyph-wash" cx="15" cy="49" r="4" />
+    <circle className="glyph-detail" cx="15" cy="49" r="4" />
+    <path className="glyph-detail" d="M29 16h4m-13 4 3-2" />
+  </>,
+  sheriff: <>
+    <path className="glyph-wash" d="M32 10l6.5 13 14 2-10 10 2.5 14L32 42l-13 7 2.5-14-10-10 14-2z" />
+    <path d="M32 10l6.5 13 14 2-10 10 2.5 14L32 42l-13 7 2.5-14-10-10 14-2z" />
+    <circle className="glyph-detail" cx="32" cy="32" r="5" />
+  </>,
+  medium: <>
+    <path className="glyph-wash" d="M35 11a21 21 0 1 0 17 32A19 19 0 0 1 35 11Z" />
+    <path d="M35 11a21 21 0 1 0 17 32A19 19 0 0 1 35 11Z" />
+    <path className="glyph-detail" d="M46 15v12m-6-6h12m2 9v6m-3-3h6" />
+  </>,
+  bodyguard: <>
+    <path className="glyph-wash" d="M32 11l17 6v13c0 10-7 18-17 23-10-5-17-13-17-23V17z" />
+    <path d="M32 11l17 6v13c0 10-7 18-17 23-10-5-17-13-17-23V17z" />
+    <path className="glyph-detail" d="m24 31 5 5 11-12" />
+  </>,
+  confirmer: <>
+    <circle className="glyph-wash" cx="28" cy="27" r="14" />
+    <circle cx="28" cy="27" r="14" />
+    <path d="m38 38 13 13" />
+    <path className="glyph-detail" d="m22 27 4 4 8-8" />
+  </>,
+  swapper: <>
+    <rect className="glyph-wash" x="8" y="16" width="17" height="14" rx="3" />
+    <rect x="8" y="16" width="17" height="14" rx="3" />
+    <rect x="39" y="34" width="17" height="14" rx="3" />
+    <path className="glyph-detail" d="M30 23h18l-5-5m5 5-5 5M34 41H16l5-5m-5 5 5 5" />
+  </>,
+  journalist: <>
+    <path className="glyph-wash" d="M17 13h22l11 11v26H17z" />
+    <path d="M17 13h22l11 11v26H17zM39 13v11h11" />
+    <path className="glyph-detail" d="M24 30h18m-18 6h18m-18 6h12" />
+  </>,
+  bystander: <>
+    <path className="glyph-wash" d="M14 31l18-15 18 15v18H14z" />
+    <path d="m9 32 23-19 23 19M14 29v20h36V29M28 49V36h8v13" />
+    <path className="glyph-detail" d="M24 28h16" />
+  </>,
+  veteran: <>
+    <path className="glyph-wash" d="M29 14a3.5 3.5 0 0 1 6 0l17 30a3.5 3.5 0 0 1-3 5H15a3.5 3.5 0 0 1-3-5z" />
+    <path d="M29 14a3.5 3.5 0 0 1 6 0l17 30a3.5 3.5 0 0 1-3 5H15a3.5 3.5 0 0 1-3-5z" />
+    <path className="glyph-detail" d="M32 24v11m0 6h.1" />
+  </>,
+  bounty: <>
+    <circle className="glyph-wash" cx="32" cy="32" r="16" />
+    <circle cx="32" cy="32" r="16" />
+    <circle cx="32" cy="32" r="7" />
+    <path className="glyph-detail" d="M32 11v10m0 22v10M11 32h10m22 0h10" />
+  </>,
+  scrambler: <>
+    <path d="M12 20h8c10 0 13 24 23 24h9m-6-6 6 6-6 6" />
+    <path className="glyph-detail" d="M12 44h8c3 0 6-3 8-7m8-10c2-4 5-7 8-7h8m-6-6 6 6-6 6" />
+  </>,
+  scapegoat: <>
+    <circle className="glyph-wash" cx="32" cy="32" r="18" />
+    <circle cx="32" cy="32" r="18" />
+    <path className="glyph-detail" d="m19 19 26 26" />
+  </>,
+  godfather: <>
+    <path className="glyph-wash" d="m13 43-3-20 13 8 9-16 9 16 13-8-3 20z" />
+    <path d="m13 43-3-20 13 8 9-16 9 16 13-8-3 20zM16 50h32" />
+    <path className="glyph-detail" d="m32 30 4 5-4 5-4-5z" />
+  </>,
+  mafioso: <>
+    <circle className="glyph-wash" cx="24" cy="24" r="8" />
+    <circle cx="24" cy="24" r="8" />
+    <path d="M10 50v-3a12 12 0 0 1 12-12h4a12 12 0 0 1 12 12v3z" />
+    <path className="glyph-detail" d="M40 20a6 6 0 1 1 0 12m2 6c8 0 12 4 12 12H43" />
+  </>,
+  janitor: <>
+    <path className="glyph-wash" d="M24 30c0 9-5 14-12 20h22c6-6 8-12 7-18z" />
+    <path d="M24 30c0 9-5 14-12 20h22c6-6 8-12 7-18l-17-2zm10 1 10-18" />
+    <path className="glyph-detail" d="M27 38c-1 4-4 7-7 10m15-10c-1 4-3 7-6 10" />
+  </>,
+  consigliere: <>
+    <path className="glyph-wash" d="M12 16h16l4 3 4-3h16v32H36l-4 3-4-3H12z" />
+    <path d="M12 16h16l4 3 4-3h16v32H36l-4 3-4-3H12zm20 3v32" />
+    <path className="glyph-detail" d="M18 26h7m-7 7h7m14-7h7m-7 7h7" />
+  </>,
+  consort: <>
+    <path d="M13 51V19m38 32V19" />
+    <rect className="glyph-wash" x="10" y="25" width="44" height="13" rx="3" />
+    <rect x="10" y="25" width="44" height="13" rx="3" />
+    <path className="glyph-detail" d="m18 35 7-7m3 7 7-7m3 7 7-7" />
+  </>,
+  disguiser: <>
+    <path className="glyph-wash" d="M10 21c8 2 14-4 22 2 8-6 14 0 22-2-2 16-10 24-17 20l-5-5-5 5c-7 4-15-4-17-20z" />
+    <path d="M10 21c8 2 14-4 22 2 8-6 14 0 22-2-2 16-10 24-17 20l-5-5-5 5c-7 4-15-4-17-20z" />
+    <path className="glyph-detail" d="M17 29c3-2 7-2 10 1m10 0c3-3 7-3 10-1" />
+  </>,
+  unknown: <>
+    <circle className="glyph-wash" cx="32" cy="32" r="23" />
+    <path className="glyph-detail" d="M32 9a23 23 0 1 1 0 46 23 23 0 0 1 0-46z" strokeDasharray="1 5" />
+    <circle cx="32" cy="26" r="7" />
+    <path d="M20 46a12 12 0 0 1 24 0" />
+  </>,
+};
 
 export function RoleGlyph({ role, light = false }: { role: RoleId | "unknown"; light?: boolean }) {
-  const ink = light ? "#f6f3ee" : "#2b241c";
   return (
-    <svg viewBox="0 0 64 64" aria-hidden="true">
-      <GlyphShape role={role} ink={ink} />
+    <svg className={light ? "role-glyph role-glyph-light" : "role-glyph"} viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+      <g fill="none" stroke="currentColor" strokeWidth={2.7} strokeLinecap="round" strokeLinejoin="round">
+        {GLYPHS[role]}
+      </g>
     </svg>
   );
-}
-
-function GlyphShape({ role, ink }: { role: RoleId | "unknown"; ink: string }) {
-  const s = { fill: "none", stroke: ink, strokeWidth: 3.2, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
-  switch (role) {
-    case "inspector":
-      return (
-        <g {...s}>
-          <path d="M14 18h28a6 6 0 0 1 6 6v16a6 6 0 0 1-6 6H28l-10 8v-8h-4a6 6 0 0 1-6-6V24a6 6 0 0 1 6-6z" />
-          <circle cx="32" cy="32" r="3" fill={ink} stroke="none" />
-        </g>
-      );
-    case "doctor":
-      return (
-        <g {...s}>
-          <circle cx="32" cy="32" r="16" />
-          <path d="M32 22v20M22 32h20" />
-        </g>
-      );
-    case "watcher":
-      return (
-        <g {...s}>
-          <path d="M8 32s8-12 24-12 24 12 24 12-8 12-24 12S8 32 8 32z" />
-          <circle cx="32" cy="32" r="6" />
-        </g>
-      );
-    case "tracker":
-      return (
-        <g {...s}>
-          <path d="M16 46c6-14 8-18 16-18s8 8 14 8 8-6 8-6" />
-          <path d="M46 22l8 8-8 2" />
-        </g>
-      );
-    case "sheriff":
-      return (
-        <g {...s}>
-          <path d="M32 10l6 12 13 2-9 9 2 13-12-7-12 7 2-13-9-9 13-2z" />
-        </g>
-      );
-    case "medium":
-      return (
-        <g {...s}>
-          <path d="M40 16a16 16 0 1 0 0 32 12 12 0 1 1 0-32z" />
-        </g>
-      );
-    case "bodyguard":
-      return (
-        <g {...s}>
-          <path d="M32 10l16 6v14c0 12-7 18-16 22-9-4-16-10-16-22V16z" />
-        </g>
-      );
-    case "confirmer":
-      return (
-        <g {...s}>
-          <circle cx="28" cy="28" r="12" />
-          <path d="M37 37l12 12" />
-        </g>
-      );
-    case "swapper":
-      return (
-        <g {...s}>
-          <rect x="10" y="16" width="16" height="14" rx="2" />
-          <rect x="38" y="34" width="16" height="14" rx="2" />
-          <path d="M26 23h12l-4-4M38 41H26l4 4" />
-        </g>
-      );
-    case "journalist":
-      return (
-        <g {...s}>
-          <path d="M18 46V18h22l8 8v20z" />
-          <path d="M40 18v8h8M24 30h16M24 38h10" />
-        </g>
-      );
-    case "bystander":
-      return (
-        <g {...s}>
-          <path d="M12 30l20-14 20 14v20H12z" />
-          <path d="M28 50V36h8v14" />
-        </g>
-      );
-    case "veteran":
-      return (
-        <g {...s}>
-          <path d="M32 12l18 32H14z" />
-          <path d="M32 24v10M32 38h.1" />
-        </g>
-      );
-    case "bounty":
-      return (
-        <g {...s}>
-          <circle cx="32" cy="32" r="16" />
-          <circle cx="32" cy="32" r="8" />
-          <circle cx="32" cy="32" r="2" fill={ink} stroke="none" />
-        </g>
-      );
-    case "scrambler":
-      return (
-        <g {...s}>
-          <path d="M16 24h24l-6-6M48 40H24l6 6" />
-        </g>
-      );
-    case "scapegoat":
-      return (
-        <g {...s}>
-          <circle cx="32" cy="32" r="16" />
-          <path d="M22 22l20 20" />
-        </g>
-      );
-    case "godfather":
-      return (
-        <g {...s}>
-          <circle cx="32" cy="34" r="12" />
-          <path d="M32 14v8M24 34h16" />
-        </g>
-      );
-    case "mafioso":
-      return (
-        <g {...s}>
-          <circle cx="24" cy="24" r="8" />
-          <circle cx="42" cy="28" r="6" />
-          <path d="M10 50c2-10 8-14 14-14s10 4 16 4 8-2 12-6" />
-        </g>
-      );
-    case "janitor":
-      return (
-        <g {...s}>
-          <path d="M18 46l22-22" />
-          <path d="M34 18l8 8-4 4" />
-          <path d="M16 50h14" />
-        </g>
-      );
-    case "consigliere":
-      return (
-        <g {...s}>
-          <rect x="16" y="16" width="32" height="32" rx="4" />
-          <path d="M24 28h16M24 36h10" />
-        </g>
-      );
-    case "consort":
-      return (
-        <g {...s}>
-          <circle cx="22" cy="28" r="8" />
-          <path d="M34 20v24M30 28h16" />
-        </g>
-      );
-    case "disguiser":
-      return (
-        <g {...s}>
-          <path d="M14 28c4-10 12-12 18-8 6 4 12 2 18-6 2 14-2 24-10 28-6 4-16 2-22-4-4-4-6-8-4-10z" />
-        </g>
-      );
-    default:
-      return (
-        <g {...s}>
-          <circle cx="32" cy="22" r="8" />
-          <path d="M16 52c2-12 8-16 16-16s14 4 16 16" />
-          <path d="M44 16h8M48 12v8" />
-        </g>
-      );
-  }
 }
 
 export function RoleCard({
@@ -186,14 +151,19 @@ export function RoleCard({
   cross?: "slash" | "x";
   label?: string;
 }) {
-  const light = faction === "evil" || faction === "neutral";
   const title = faction === "unknown" ? "?" : label ?? "";
+  const knownFaction = faction !== "unknown";
+  const status = cross === "x" ? "，已处刑" : "，已死亡";
   return (
-    <div className={`rcard ${faction} ${big ? "big" : ""} ${dead ? "dead" : ""} ${dead && cross === "x" ? "executed" : ""}`}>
+    <span className={`rcard ${faction}${big ? " big" : ""}${dead ? " dead" : ""}${dead && cross === "x" ? " executed" : ""}`}>
+      <span className="rcard-seal" aria-hidden="true" />
+      <span className="rcard-sr">
+        {knownFaction ? factionLabel(faction) : "身份未知"}{dead && status}
+      </span>
       {dead ? <span className="xmark" aria-hidden="true" /> : null}
-      <div className="rcard-title">{title}</div>
-      <RoleGlyph role={role} light={light} />
-      {seat ? <div className="rcard-seat">{seat}号</div> : null}
-    </div>
+      <span className="rcard-title" aria-hidden={!knownFaction}>{title}</span>
+      <RoleGlyph role={knownFaction ? role : "unknown"} light={!knownFaction} />
+      {seat ? <span className="rcard-seat">{seat}号</span> : null}
+    </span>
   );
 }

@@ -1,0 +1,245 @@
+.night-scene {
+  --scene-accent: var(--gold, #d8b276);
+  --scene-halo: #7960384d;
+  position: fixed;
+  inset: 0;
+  isolation: isolate;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  color: var(--text, #f4ebe0);
+  background:
+    linear-gradient(165deg, #1f2836 0%, transparent 58%),
+    var(--bg, #10131a);
+}
+
+.night-scene[open] {
+  display: grid;
+  place-items: center;
+}
+
+.night-scene::backdrop {
+  background: var(--bg, #10131a);
+}
+
+.night-scene::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  content: "";
+  background: radial-gradient(ellipse at 50% 42%, var(--scene-halo), transparent 55%);
+  pointer-events: none;
+}
+
+.night-scene[data-stage="attack"] {
+  --scene-accent: #ea9a93;
+  --scene-halo: #742a31ad;
+  background:
+    linear-gradient(162deg, #2b1d28 0%, transparent 59%),
+    var(--bg, #10131a);
+}
+
+.night-scene[data-stage="attack"]::before {
+  animation: night-attack-glow 860ms ease-out both;
+}
+
+.night-scene__inner {
+  display: grid;
+  justify-items: center;
+  width: min(100%, 340px);
+  padding: clamp(12px, 4vh, 34px) 16px;
+  text-align: center;
+  animation: night-scene-enter 300ms ease-out both;
+}
+
+.night-scene__art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: clamp(96px, 27vw, 154px);
+  aspect-ratio: 1;
+  margin-bottom: clamp(16px, 5vh, 36px);
+}
+
+.night-scene__art::before,
+.night-scene__art::after {
+  position: absolute;
+  inset: 4%;
+  content: "";
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  color: var(--scene-accent);
+  opacity: .22;
+}
+
+.night-scene__art::after {
+  inset: 13%;
+  border-style: dashed;
+  opacity: .19;
+}
+
+.night-scene__lantern {
+  position: relative;
+  z-index: 1;
+  width: 31%;
+  height: 37%;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--scene-accent);
+  border-inline-width: 3px;
+  border-radius: 18% 18% 25% 25%;
+  background: linear-gradient(170deg, #8d75474b, #4b38252d);
+  box-shadow: 0 0 36px #e2ad5d43, inset 0 0 18px #e2ad5d31;
+  animation: night-lamp-dim 1280ms ease-out both;
+}
+
+.night-scene__lantern::before,
+.night-scene__lantern::after {
+  position: absolute;
+  content: "";
+  border: 2px solid var(--scene-accent);
+}
+
+.night-scene__lantern::before {
+  width: 48%;
+  height: 38%;
+  bottom: 100%;
+  border-bottom: 0;
+  border-radius: 70% 70% 0 0;
+}
+
+.night-scene__lantern::after {
+  width: 112%;
+  height: 12%;
+  top: 96%;
+  border-radius: 5px;
+  background: #3c3024;
+}
+
+.night-scene__lantern i {
+  display: block;
+  width: 34%;
+  height: 52%;
+  transform: rotate(12deg);
+  border-radius: 85% 35% 65% 50%;
+  background: #eec17d;
+  box-shadow: 0 0 20px #f3b85c84;
+}
+
+.night-scene__impact {
+  position: relative;
+  z-index: 1;
+  width: 58%;
+  height: 56%;
+  transform: rotate(-20deg);
+}
+
+.night-scene__impact i {
+  position: absolute;
+  top: 25%;
+  left: 0;
+  width: 100%;
+  height: 3px;
+  transform-origin: right center;
+  border-radius: 70% 10%;
+  background: linear-gradient(90deg, transparent, var(--scene-accent));
+  box-shadow: 0 0 10px #db687877;
+  animation: night-impact-mark 680ms ease-out both;
+}
+
+.night-scene__impact i:nth-child(2) {
+  top: 51%;
+  left: 13%;
+  width: 82%;
+  animation-delay: 45ms;
+}
+
+.night-scene__impact i:nth-child(3) {
+  top: 76%;
+  left: 31%;
+  width: 55%;
+  animation-delay: 85ms;
+}
+
+.night-scene__round {
+  margin: 0 0 7px;
+  color: var(--scene-accent);
+  font-size: .84rem;
+  font-weight: 700;
+  letter-spacing: .18em;
+}
+
+.night-scene__inner h2 {
+  margin: 0;
+  color: inherit;
+  font-size: clamp(2rem, 10vw, 3.3rem);
+  font-weight: 900;
+  line-height: 1.16;
+  letter-spacing: .13em;
+  text-indent: .13em;
+}
+
+.night-scene__description {
+  margin: 12px 0 21px;
+  color: #d1cbd0;
+  font-size: .92rem;
+  line-height: 1.55;
+}
+
+.night-scene__skip {
+  min-width: 88px;
+  min-height: 44px;
+  padding: 8px 20px;
+  border: 1px solid #f4ebe04d;
+  border-radius: 9px;
+  background: #141821c9;
+  color: inherit;
+  font-size: .92rem;
+  font-weight: 700;
+}
+
+.night-scene__skip:hover {
+  border-color: var(--scene-accent);
+  color: var(--scene-accent);
+}
+
+.night-scene__skip:focus-visible {
+  outline: 2px solid var(--scene-accent);
+  outline-offset: 4px;
+}
+
+@keyframes night-scene-enter {
+  from { opacity: .35; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes night-lamp-dim {
+  0%, 20% { opacity: 1; }
+  100% { opacity: .54; }
+}
+
+@keyframes night-attack-glow {
+  from { opacity: .9; }
+  to { opacity: .33; }
+}
+
+@keyframes night-impact-mark {
+  0% { opacity: .15; transform: scaleX(.24); }
+  42% { opacity: 1; transform: scaleX(1); }
+  100% { opacity: .64; transform: scaleX(.88); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .night-scene::before,
+  .night-scene__inner,
+  .night-scene__lantern,
+  .night-scene__impact i {
+    animation: none;
+  }
+}
