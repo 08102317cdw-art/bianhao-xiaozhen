@@ -117,10 +117,11 @@ const GLYPHS: Record<RoleId | "unknown", ReactNode> = {
     <path className="glyph-detail" d="M17 29c3-2 7-2 10 1m10 0c3-3 7-3 10-1" />
   </>,
   unknown: <>
-    <circle className="glyph-wash" cx="32" cy="32" r="23" />
-    <path className="glyph-detail" d="M32 9a23 23 0 1 1 0 46 23 23 0 0 1 0-46z" strokeDasharray="1 5" />
-    <circle cx="32" cy="26" r="7" />
-    <path d="M20 46a12 12 0 0 1 24 0" />
+    <circle className="glyph-wash" cx="32" cy="24" r="8" />
+    <path className="glyph-wash" d="M18 46a14 14 0 0 1 28 0z" />
+    <circle cx="32" cy="24" r="8" />
+    <path d="M18 46a14 14 0 0 1 28 0" />
+    <path className="glyph-detail" d="M10 30v4m-2-2h4m42-2v4m-2-2h4" />
   </>,
 };
 
@@ -151,19 +152,21 @@ export function RoleCard({
   cross?: "slash" | "x";
   label?: string;
 }) {
-  const title = faction === "unknown" ? "?" : label ?? "";
   const knownFaction = faction !== "unknown";
   const status = cross === "x" ? "，已处刑" : "，已死亡";
   return (
     <span className={`rcard ${faction}${big ? " big" : ""}${dead ? " dead" : ""}${dead && cross === "x" ? " executed" : ""}`}>
+      <span className="rcard-rim" aria-hidden="true" />
       <span className="rcard-seal" aria-hidden="true" />
       <span className="rcard-sr">
         {knownFaction ? factionLabel(faction) : "身份未知"}{dead && status}
       </span>
       {dead ? <span className="xmark" aria-hidden="true" /> : null}
-      <span className="rcard-title" aria-hidden={!knownFaction}>{title}</span>
-      <RoleGlyph role={knownFaction ? role : "unknown"} light={!knownFaction} />
-      {seat ? <span className="rcard-seat">{seat}号</span> : null}
+      {knownFaction && label ? <span className="rcard-title">{label}</span> : null}
+      <span className="rcard-emblem" aria-hidden="true">
+        <RoleGlyph role={knownFaction ? role : "unknown"} light={!knownFaction} />
+      </span>
+      {seat ? <span className="rcard-seat">{seat}<span className="rcard-sr">号</span></span> : null}
     </span>
   );
 }

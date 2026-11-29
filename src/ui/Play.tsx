@@ -5,15 +5,34 @@ import {
   inquire, inquireBlock, spare, toJudgement,
 } from "../game/game.ts";
 import { factionOfRole, roleName } from "../game/roles.ts";
+import { campaign } from "../game/scenarios.ts";
 import type { Faction, GameState, LogEntry, PlayerState, RoleId } from "../game/types.ts";
 import { RoleCard } from "./glyphs.tsx";
 import { NightTransition } from "./NightTransition.tsx";
+import stageArt from "../assets/stage-art.jpg";
 
 type DragState = { id: string; pointer: number; x: number; y: number; start: number; moved: boolean };
 type Cutscene = { stage: "night" | "attack"; night: number; victims: number[] };
+type FlowEntry = { source: LogEntry; claim?: string; claimText?: string; lines: string[]; repeated: string[] };
 
 const phaseNames = { inquiry: "问询", execution: "处刑", dawn: "黎明", reveal: "公示", ended: "结案" };
-const logNames = { dawn: "黎明公示", inquiry: "问询记录", execution: "处刑公示", spare: "跳过处刑", note: "备忘" };
+const logNames = { dawn: "黎明", inquiry: "口供", execution: "公示", spare: "跳过处刑", note: "备忘" };
+const symbolPaths = {
+  map: "M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3ZM9 3v15m6-12v15",
+  book: "M12 6c-3-2-6-2-9-1v13c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zm0 0v13",
+  dawn: "M3 18h18M7 15a5 5 0 0110 0M12 3v3M4.5 7.5l2 2m13-2-2 2",
+  inquiry: "M4 5h16v10H9l-5 4zm4 4h8m-8 3h5",
+  execution: "M12 3v17M7 20h10M5 7h14M5 7l-3 7h6zm14 0-3 7h6z",
+  spare: "M5 7h6l5 5-5 5H5m13-10v10",
+  note: "M5 3h14v18H5zm3 5h8m-8 4h8m-8 4h5",
+  alert: "M12 4l9 16H3zm0 5v4m0 3h.01",
+  verified: "M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zm-3 9 2 2 4-5",
+  drop: "M12 4v11m-4-4 4 4 4-4M6 20h12",
+};
+
+function BoardSymbol({ name }: { name: keyof typeof symbolPaths }) {
+  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={symbolPaths[name]} /></svg>;
+}
 
 function cardView(person: PlayerState, review = false): { faction: Faction | "unknown"; role: RoleId | "unknown"; label: string } {
   if (person.revealed || review) return { faction: person.faction, role: person.role, label: roleName(person.role) };
@@ -33,18 +52,37 @@ function nightScene(game: GameState): Cutscene {
   return { stage: "night", night, victims };
 }
 
-function byDay(log: LogEntry[]) {
-  const groups = new Map<number, LogEntry[]>();
-  for (const entry of log) {
-    const day = groups.get(entry.day);
-    if (day) day.push(entry);
-    else groups.set(entry.day, [entry]);
-  }
-  return [...groups];
+function linesOf(text: string) {
+  return text.split(/\r?\n/).filter((line) => line.trim());
 }
 
-function logText(entry: LogEntry) {
-  return entry.kind === "dawn" ? entry.text.replace(/^第\d+日(?:\s*·\s*|\r?\n)/, "") : entry.text;
+function dawnText(text: string) {
+  return text.replace(/^第\d+日(?:\s*·\s*|\r?\n)/, "");
+}
+
+function byDay(log: LogEntry[]) {
+  const groups = new Map<number, FlowEntry[]>();
+  const previous = new Map<string, Set<string>>();
+  for (const source of log) {
+    const text = source.kind === "dawn" ? dawnText(source.text) : source.text;
+    const lines = linesOf(text);
+    const entry: FlowEntry = { source, lines, repeated: [] };
+    const [first, ...testimony] = lines;
+    const claim = source.kind === "inquiry" ? first?.match(/^.+?自称([^。]+)。$/)?.[1] : undefined;
+    if (claim && source.playerId) {
+      const known = previous.get(source.playerId) ?? new Set<string>();
+      entry.claim = claim;
+      entry.claimText = first;
+      entry.lines = testimony.filter((line) => !known.has(line));
+      entry.repeated = testimony.filter((line) => known.has(line));
+      testimony.forEach((line) => known.add(line));
+      previous.set(source.playerId, known);
+    }
+    const day = groups.get(source.day);
+    if (day) day.push(entry);
+    else groups.set(source.day, [entry]);
+  }
+  return [...groups];
 }
 
 export function Play({
@@ -70,6 +108,8 @@ export function Play({
   const review = reviewing && game.modal === "end";
   const selected = focusPlayer ? cardView(focusPlayer, review) : null;
   const phase = review ? "复盘" : phaseNames[game.phase];
+  const artIndex = campaign.findIndex((scenario) => scenario.id === game.scenario.id) + 1;
+  const artPosition = `${artIndex % 3 * 50}% ${Math.floor(artIndex / 3) * 50}%`;
   const canDrag = game.phase === "inquiry" || game.phase === "execution";
   const blocked = (!!game.modal && !review) || !!cutscene;
   const step = game.scenario.tutorial?.[game.tutorialStep];
@@ -172,49 +212,54 @@ export function Play({
   return (
     <div className="match" data-phase={game.phase}>
       <header className="match-head" inert={blocked}>
-        <button className="btn ghost match-exit" type="button" onClick={onPause}>关卡</button>
-        <div className="match-title"><h1>{game.scenario.title}</h1><p>第 {game.day} 日 · {game.players.filter((person) => person.alive).length} 人存活</p></div>
-        <button className="btn ghost match-help" type="button" onClick={onHelp}>图鉴</button>
+        <button className="btn ghost match-exit" type="button" onClick={onPause}><BoardSymbol name="map" />关卡</button>
+        <div className="match-title">
+          <span aria-hidden="true" className="match-emblem" style={{ backgroundImage: `url(${stageArt})`, backgroundPosition: artPosition }} />
+          <div><h1>{game.scenario.title}</h1><p>第 {game.day} 日 <span aria-hidden="true">·</span> 存活 {game.players.filter((person) => person.alive).length}</p></div>
+        </div>
+        <button className="btn ghost match-help" type="button" onClick={onHelp}><BoardSymbol name="book" />图鉴</button>
       </header>
 
       <aside className="rail rail-left" aria-label="左侧座位" inert={blocked}><div className="seat-list">{left.map(renderSeat)}</div></aside>
       <main className={over ? "center drop hot" : "center drop"} data-drop="true" inert={blocked}>
         <header className="flow-head">
-          <div><h2>流程记录</h2><p>{selected && focusPlayer ? `${focusPlayer.seat} 号 · ${selected.role === "unknown" ? "身份待查" : selected.label}` : "选择座位查看"}</p></div>
-          {canDrag ? <span className="drop-label" title={`长按座位卡片并拖入${phase}`}>拖入{phase}</span> : null}
+          <div className="flow-heading"><span className="flow-heading-icon"><BoardSymbol name="note" /></span><div><h2>流程记录</h2><p>{selected && focusPlayer ? `${focusPlayer.seat} 号 · ${selected.role === "unknown" ? "身份待查" : selected.label}` : "选择座位查看"}</p></div></div>
+          {canDrag ? <span className="drop-label" title={`长按座位卡片并拖入${phase}`}><BoardSymbol name="drop" />拖入{phase}</span> : null}
         </header>
         {step && game.status === "playing" && !game.modal ? <p className="coach-line">{step.body}</p> : null}
         <div className="flow-scroll" ref={timeline} role="log" aria-label="按日归档的流程记录" aria-relevant="additions" tabIndex={0}>
           {days.map(([day, entries]) => (
             <section className="flow-day" key={day} aria-label={`第 ${day} 日`}>
-              <h3 className="day-divider"><span>第 {day} 日</span></h3>
-              {entries.map((entry, index) => (
-                <article className="flow-entry" data-kind={entry.kind} data-selected={entry.playerId === focusPlayer?.id} key={index}>
-                  <h4>{entry.playerId ? `${game.players.find((person) => person.id === entry.playerId)?.seat ?? "·"} 号 · ` : ""}{logNames[entry.kind]}</h4>
-                  <p>{logText(entry)}</p>
-                </article>
-              ))}
+              <h3 className="day-divider"><span><BoardSymbol name="dawn" />第 {day} 日</span></h3>
+              {entries.map(({ source, claim, claimText, lines, repeated }, index) => {
+                const seat = game.players.find((person) => person.id === source.playerId)?.seat;
+                return <article className="flow-entry" data-kind={source.kind} data-selected={source.playerId === focusPlayer?.id} key={index}>
+                  <h4><BoardSymbol name={source.kind} />{seat ? `${seat} 号 · ` : ""}{claim ? <span title={claimText} aria-label={claimText}>自称{claim}</span> : logNames[source.kind]}</h4>
+                  {lines.length ? <p>{lines.join("\n")}</p> : null}
+                  {repeated.length ? <details className="flow-history"><summary>较早口供 · {repeated.length}</summary><p>{repeated.join("\n")}</p></details> : null}
+                </article>;
+              })}
             </section>
           ))}
           {confirmed.length ? <section className="focus-record" aria-label="已公示的真实行动">
-            <h3>{focusPlayer.seat} 号 · 真实行动</h3>
+            <h3><BoardSymbol name="verified" />{focusPlayer.seat} 号 · 真实行动</h3>
             {confirmed.map((item) => <p key={item.night}>{item.text}</p>)}
           </section> : null}
           {(overflow || conflictsHere.length) ? <section className="conflict-log" aria-label="交叉核对">
-            <h3>交叉核对</h3>
+            <h3><BoardSymbol name="alert" />交叉核对</h3>
             {overflow ? <p>{overflow.name} 超出名册</p> : null}
             {conflictsHere.map((item) => <p key={item.id}>{item.reason}</p>)}
           </section> : null}
         </div>
-        {over ? <div className="drop-feedback" aria-hidden="true">松手{phase}</div> : null}
+        {over ? <div className="drop-feedback" aria-hidden="true"><span><BoardSymbol name="drop" />松手{phase}</span></div> : null}
       </main>
       <aside className="rail rail-right" aria-label="右侧座位" inert={blocked}><div className="seat-list">{right.map(renderSeat)}</div></aside>
 
       <footer className="phasebar" inert={blocked}>
-        <div className="phase-label">
-          <strong>{phase}{canDrag || review ? "阶段" : ""}</strong>
-          {game.phase === "inquiry" ? <span>已问 {used} / {game.scenario.inquiriesPerDay}</span> : null}
-          {game.phase === "execution" ? <span>可处刑 1 人</span> : null}
+        <div className="phase-label" aria-label={game.phase === "inquiry" ? `问询阶段，已问 ${used} 人，共可问 ${game.scenario.inquiriesPerDay} 人` : game.phase === "execution" ? "处刑阶段，可处刑 1 人" : `${phase}阶段`}>
+          <span className="phase-seal"><BoardSymbol name={canDrag ? game.phase === "execution" ? "execution" : "inquiry" : "note"} /></span>
+          <div><strong>{phase}</strong>{game.phase === "inquiry" ? <span className="phase-count">{used}/{game.scenario.inquiriesPerDay}</span> : null}</div>
+          {game.phase === "inquiry" && game.scenario.inquiriesPerDay <= 8 ? <span className="phase-pips" aria-hidden="true">{Array.from({ length: game.scenario.inquiriesPerDay }, (_, index) => <i data-used={index < used} key={index} />)}</span> : null}
         </div>
         <div className="phase-actions">
           {game.phase === "inquiry" && step?.kind === "tap" ? (
@@ -239,8 +284,8 @@ export function Play({
       {game.modal === "dawn" && !cutscene ? (
         <div className="overlay">
           <div className="sheet-card match-sheet" role="dialog" aria-modal="true" aria-labelledby="dawn-title">
-            <p className="sheet-kicker">第 {game.day} 日</p><h2 id="dawn-title">黎明</h2>
-            {game.dawnText.split("\n").map((line, index) => <p className="bubble" key={index}>{line}</p>)}
+            <div className="match-sheet-heading"><span className="sheet-symbol"><BoardSymbol name="dawn" /></span><div><p className="sheet-kicker">第 {game.day} 日</p><h2 id="dawn-title">黎明</h2></div></div>
+            {linesOf(dawnText(game.dawnText)).map((line, index) => <p className="bubble" key={index}>{line}</p>)}
             <button className="btn go" type="button" autoFocus onClick={() => onChange(dismissDawn(game))}>
               {game.status === "playing" ? "开始问询" : "查看结局"}
             </button>
