@@ -1,0 +1,399 @@
+import { describe, expect, it } from "vitest";
+import { findConflicts, publicBundles } from "./conflicts.ts";
+import { acknowledgeReveal, createGame, dismissDawn, execute, inquire, spare, toJudgement } from "./game.ts";
+import { campaign, tutorial } from "./scenarios.ts";
+import { createSkirmish } from "./skirmish.ts";
+import type { RoleId, Scenario, ScenarioPlayer } from "./types.ts";
+
+function seat(id: string, role: RoleId, claim?: RoleId, extra?: Partial<ScenarioPlayer>): ScenarioPlayer {
+  const seatNo = Number(id.slice(1));
+  return { id, seat: seatNo, name: id, role, claim, ...extra };
+}
+
+function scene(players: ScenarioPlayer[], extra?: Partial<Scenario>): Scenario {
+  return {
+    id: "spec",
+    mode: "skirmish",
+    title: "spec",
+    subtitle: "",
+    briefing: "",
+    inquiriesPerDay: 4,
+    seed: 3,
+    players,
+    ...extra,
+  };
+}
+
+describe("night resolution", () => {
+  it("lets the doctor stop a night kill", () => {
+    const game = createGame(scene([
+      seat("s1", "doctor"),
+      seat("s2", "bystander"),
+      seat("s3", "mafioso", "bystander"),
+    ], { scripts: { "s1:1": { type: "protect", targets: ["s2"] }, "s3:1": { type: "kill", targets: ["s2"] } } }));
+    expect(game.players.find((p) => p.id === "s2")?.alive).toBe(true);
+    expect(game.truth.s1?.[0]?.text).toContain("挡住夜袭");
+    expect(game.deaths).toHaveLength(0);
+  });
+
+  it("does not let the doctor stop a veteran", () => {
+    const game = createGame(scene([
+      seat("s1", "veteran"),
+      seat("s2", "doctor"),
+      seat("s3", "bystander"),
+      seat("s4", "mafioso", "bystander"),
+    ], { scripts: { "s2:1": { type: "protect", targets: ["s1"] }, "s4:1": { type: "kill", targets: ["s3"] }, "s1:1": { type: "alert" } } }));
+    const doctor = game.deaths.find((d) => d.playerId === "s2");
+    expect(doctor?.cause).toBe("veteran");
+    expect(doctor?.hostId).toBe("s1");
+    expect(game.players.find((p) => p.id === "s1")?.revealed).toBe(true);
+    expect(game.players.find((p) => p.id === "s1")?.alive).toBe(true);
+  });
+
+  it("cancels a godfather's kill and visit when he is blocked", () => {
+    const game = createGame(scene([
+      seat("s1", "bystander"),
+      seat("s2", "godfather", "bystander"),
+      seat("s3", "consort", "doctor"),
+      seat("s4", "watcher"),
+    ], {
+      scripts: {
+        "s2:1": { type: "kill", targets: ["s1"] },
+        "s3:1": { type: "block", targets: ["s2"] },
+        "s4:1": { type: "watch", targets: ["s1"] },
+      },
+    }));
+    expect(game.deaths).toHaveLength(0);
+    expect(game.truth.s2?.[0]?.text).toContain("被拦住");
+    expect(game.archives[0]?.visits.some((v) => v.who === "s2")).toBe(false);
+    expect(game.archives[0]?.visits.some((v) => v.who === "s3" && v.to === "s2")).toBe(true);
+    expect(game.truth.s4?.[0]?.text).toContain("无人");
+  });
+
+  it("swaps targets before the kill lands", () => {
+    const game = createGame(scene([
+      seat("s1", "swapper"),
+      seat("s2", "bystander"),
+      seat("s3", "bystander"),
+      seat("s4", "godfather", "bystander"),
+      seat("s5", "doctor"),
+    ], {
+      scripts: {
+        "s1:1": { type: "swap", targets: ["s2", "s3"] },
+        "s4:1": { type: "kill", targets: ["s2"] },
+        "s5:1": { type: "protect", targets: ["s5"] },
+      },
+    }));
+    expect(game.players.find((p) => p.id === "s2")?.alive).toBe(true);
+    expect(game.deaths.map((d) => d.playerId)).toContain("s3");
+    expect(game.archives[0]?.visits.some((v) => v.who === "s4" && v.to === "s3")).toBe(true);
+  });
+
+  it("applies a swap even if the swapper is blocked, without the swapper visiting", () => {
+    const game = createGame(scene([
+      seat("s1", "swapper"),
+      seat("s2", "bystander"),
+      seat("s3", "bystander"),
+      seat("s4", "godfather", "watcher"),
+      seat("s5", "consort", "doctor"),
+    ], {
+      scripts: {
+        "s1:1": { type: "swap", targets: ["s2", "s3"] },
+        "s4:1": { type: "kill", targets: ["s2"] },
+        "s5:1": { type: "block", targets: ["s1"] },
+      },
+    }));
+    expect(game.deaths.map((d) => d.playerId)).toEqual(["s3"]);
+    expect(game.archives[0]?.visits.some((v) => v.who === "s1")).toBe(false);
+    expect(game.archives[0]?.blocked).toContain("s1");
+  });
+
+  it("blocks the post-swap target", () => {
+    const game = createGame(scene([
+      seat("s1", "swapper"),
+      seat("s2", "bystander"),
+      seat("s3", "watcher"),
+      seat("s4", "godfather", "bystander"),
+      seat("s5", "consort", "doctor"),
+    ], {
+      scripts: {
+        "s1:1": { type: "swap", targets: ["s2", "s3"] },
+        "s3:1": { type: "watch", targets: ["s1"] },
+        "s4:1": { type: "kill", targets: ["s3"] },
+        "s5:1": { type: "block", targets: ["s2"] },
+      },
+    }));
+    expect(game.deaths.map((d) => d.playerId)).toContain("s2");
+    expect(game.archives[0]?.blocked).toContain("s3");
+    expect(game.archives[0]?.visits.some((v) => v.who === "s3")).toBe(false);
+    expect(game.truth.s3?.[0]?.text).toContain("被拦住");
+  });
+
+  it("reads the godfather as town and not suspicious, while the bounty sees evil", () => {
+    const game = createGame(scene([
+      seat("s1", "inspector"),
+      seat("s2", "godfather", "bystander"),
+      seat("s3", "sheriff"),
+      seat("s4", "bounty", undefined, { bounty: "s2" }),
+      seat("s5", "bystander"),
+    ], {
+      scripts: {
+        "s1:1": { type: "inspect", targets: ["s2"] },
+        "s3:1": { type: "sheriff", targets: ["s2"] },
+        "s2:1": { type: "kill", targets: ["s5"] },
+      },
+    }));
+    expect(game.truth.s1?.[0]?.text).toContain("城镇");
+    expect(game.truth.s3?.[0]?.text).toContain("不可疑");
+    expect(game.truth.s4?.[0]?.text).toContain("真实阵营：黑手党");
+  });
+
+  it("masks the disguiser from inspector and sheriff but not from the confirmer", () => {
+    const nightOne = createGame(scene([
+      seat("s1", "inspector"),
+      seat("s2", "disguiser", "bystander", { mimic: "s4" }),
+      seat("s3", "sheriff"),
+      seat("s4", "bystander"),
+      seat("s5", "confirmer"),
+    ], {
+      scripts: {
+        "s1:1": { type: "inspect", targets: ["s2"] },
+        "s3:1": { type: "sheriff", targets: ["s2"] },
+        "s5:2": { type: "confirm", targets: ["s2"] },
+      },
+    }));
+    expect(nightOne.truth.s1?.[0]?.text).toContain("城镇");
+    expect(nightOne.truth.s3?.[0]?.text).toContain("不可疑");
+    expect(nightOne.truth.s5?.[0]?.text).toContain("按兵未动");
+    let game = dismissDawn(nightOne);
+    game = spare(toJudgement(game));
+    game = dismissDawn(game);
+    expect(game.truth.s5?.[1]?.text).toContain("伪装者");
+    expect(game.players.find((p) => p.id === "s5")?.confirmerUsed).toBe(true);
+  });
+
+  it("hides a cleaned role and lets the medium read it the next night", () => {
+    const opened = createGame(scene([
+      seat("s1", "medium"),
+      seat("s2", "bystander"),
+      seat("s3", "godfather", "doctor"),
+      seat("s4", "janitor", "watcher"),
+      seat("s5", "watcher"),
+      seat("s6", "doctor"),
+    ], { scripts: { "s3:1": { type: "kill", targets: ["s2"] } } }));
+    const wiped = opened.deaths.find((d) => d.playerId === "s2");
+    expect(wiped?.cleaned).toBe(true);
+    expect(wiped?.cause).toBe("night-kill");
+    expect(opened.dawnText).toContain("被抹去");
+    expect(opened.dawnText).not.toContain("荣誉镇民");
+    expect(opened.players.find((p) => p.id === "s2")?.revealed).toBe(false);
+    let game = dismissDawn(opened);
+    game = spare(toJudgement(game));
+    expect(game.truth.s1?.[1]?.text).toContain("是荣誉镇民");
+  });
+
+  it("redirects one night kill onto the bodyguard", () => {
+    const game = createGame(scene([
+      seat("s1", "bodyguard"),
+      seat("s2", "bystander"),
+      seat("s3", "godfather", "bystander"),
+      seat("s4", "watcher"),
+    ], {
+      scripts: {
+        "s1:1": { type: "guard", targets: ["s2"] },
+        "s3:1": { type: "kill", targets: ["s2"] },
+        "s4:1": { type: "watch", targets: ["s2"] },
+      },
+    }));
+    expect(game.players.find((p) => p.id === "s2")?.alive).toBe(true);
+    const death = game.deaths.find((d) => d.playerId === "s1");
+    expect(death?.cause).toBe("bodyguard");
+    expect(death?.guardedId).toBe("s2");
+    expect(game.truth.s4?.[0]?.text).toContain("3号");
+    expect(game.players.find((p) => p.id === "s1")?.revealed).toBe(true);
+  });
+
+  it("lets a dying godfather and an alert veteran kill each other", () => {
+    const game = createGame(scene([
+      seat("s1", "veteran"),
+      seat("s2", "godfather", "bystander"),
+      seat("s3", "bystander"),
+      seat("s4", "doctor"),
+    ], {
+      scripts: {
+        "s2:1": { type: "kill", targets: ["s1"] },
+        "s1:1": { type: "alert" },
+        "s4:1": { type: "protect", targets: ["s3"] },
+      },
+    }));
+    expect(game.players.find((p) => p.id === "s1")?.alive).toBe(false);
+    expect(game.players.find((p) => p.id === "s2")?.alive).toBe(false);
+    expect(game.deaths.find((d) => d.playerId === "s2")?.cause).toBe("veteran");
+    expect(game.deaths.find((d) => d.playerId === "s1")?.cause).toBe("night-kill");
+  });
+
+  it("still cleans when the janitor dies on the same night", () => {
+    const game = createGame(scene([
+      seat("s1", "veteran"),
+      seat("s2", "godfather", "bystander"),
+      seat("s3", "janitor", "doctor"),
+      seat("s4", "bystander"),
+      seat("s5", "watcher"),
+    ], {
+      scripts: {
+        "s1:1": { type: "alert" },
+        "s2:1": { type: "kill", targets: ["s1"] },
+        "s3:1": { type: "clean", targets: ["s1"] },
+      },
+    }));
+    const veteran = game.deaths.find((d) => d.playerId === "s1");
+    expect(veteran?.cleaned).toBe(true);
+    expect(game.players.find((p) => p.id === "s3")?.alive).toBe(false);
+    expect(game.players.find((p) => p.id === "s1")?.revealed).toBe(true);
+  });
+
+  it("passes the kill to the lowest living evil after the godfather dies", () => {
+    let game = createGame(scene([
+      seat("s1", "bystander"),
+      seat("s2", "watcher"),
+      seat("s3", "doctor"),
+      seat("s4", "inspector"),
+      seat("s5", "godfather", "bystander"),
+      seat("s6", "mafioso", "doctor"),
+    ], { scripts: { "s5:1": { type: "kill", targets: ["s1"] } } }));
+    game = dismissDawn(game);
+    game = toJudgement(game);
+    game = execute(game, "s5");
+    expect(game.status).toBe("playing");
+    game = acknowledgeReveal(game);
+    const killed = game.deaths.find((d) => d.night === 2);
+    expect(killed?.playerId).toBe("s2");
+    expect(killed?.cleaned).toBe(false);
+    expect(game.truth.s6?.[1]?.text).toContain("夜袭");
+  });
+
+  it("makes a succeeding janitor kill instead of cleaning", () => {
+    let game = createGame(scene([
+      seat("s1", "bystander"),
+      seat("s2", "watcher"),
+      seat("s3", "doctor"),
+      seat("s4", "inspector"),
+      seat("s5", "godfather", "bystander"),
+      seat("s6", "janitor", "watcher"),
+    ]));
+    expect(game.deaths.find((d) => d.playerId === "s1")?.cleaned).toBe(true);
+    game = dismissDawn(game);
+    game = execute(toJudgement(game), "s5");
+    game = acknowledgeReveal(game);
+    const second = game.deaths.find((d) => d.night === 2);
+    expect(second?.playerId).toBe("s2");
+    expect(second?.cleaned).toBe(false);
+    expect(second?.role).toBe("watcher");
+  });
+
+  it("keeps a scrambler at home and flips the godfather into an evil read", () => {
+    const game = createGame(scene([
+      seat("s1", "scrambler"),
+      seat("s2", "godfather", "bystander"),
+      seat("s3", "bystander"),
+      seat("s4", "tracker"),
+    ], { scripts: { "s2:1": { type: "kill", targets: ["s3"] }, "s4:1": { type: "track", targets: ["s1"] } } }));
+    expect(game.spoken.s1?.[0]?.text).toContain("黑手党");
+    expect(game.spoken.s1?.[0]?.formatRole).toBe("inspector");
+    expect(game.truth.s1?.[0]?.text).toContain("没有出门");
+    expect(game.truth.s4?.[0]?.text).toContain("整夜未出门");
+  });
+
+  it("holds every evil at home the night after a scapegoat is executed", () => {
+    let game = createGame(scene([
+      seat("s1", "scapegoat"),
+      seat("s2", "bystander"),
+      seat("s3", "watcher"),
+      seat("s4", "doctor"),
+      seat("s5", "godfather", "bystander"),
+      seat("s6", "consort", "doctor"),
+    ], { scripts: { "s5:1": { type: "idle" }, "s6:1": { type: "idle" } } }));
+    expect(game.deaths).toHaveLength(0);
+    game = dismissDawn(game);
+    game = execute(toJudgement(game), "s1");
+    game = acknowledgeReveal(game);
+    expect(game.deaths.filter((d) => d.night === 2)).toHaveLength(0);
+    expect(game.truth.s5?.[1]?.text).toContain("按兵不动");
+    expect(game.truth.s6?.[1]?.text).toContain("按兵不动");
+  });
+
+  it("loses when evil reach parity", () => {
+    let game = createGame(tutorial);
+    game = dismissDawn(game);
+    game = execute(toJudgement(game), "s1");
+    expect(game.status).toBe("lost");
+    expect(game.endReason).toContain("处刑");
+  });
+});
+
+describe("tutorial", () => {
+  it("reaches a win by cross-checking the three living testimonies", () => {
+    let game = createGame(tutorial);
+    expect(game.dawnText).toContain("4号");
+    expect(game.dawnText).toContain("荣誉镇民");
+    game = dismissDawn(game);
+    game = inquire(game, "s1");
+    game = inquire(game, "s3");
+    game = inquire(game, "s2");
+    const conflicts = findConflicts(publicBundles(game), (id) => game.players.find((p) => p.id === id)?.name ?? id);
+    expect(conflicts.length).toBeGreaterThan(0);
+    expect(conflicts.some((c) => c.reason.includes("许三槐"))).toBe(true);
+    game = execute(toJudgement(game), "s3");
+    expect(game.status).toBe("won");
+    expect(game.players.find((p) => p.id === "s3")?.revealed).toBe(true);
+    expect(game.revealText).toContain("党徒");
+  });
+});
+
+describe("campaign play", () => {
+  it("wins the scripted cases by executing the evil seats", () => {
+    const plans: { id: string; ask: string[]; kill: string[]; secondAsk?: string[] }[] = [
+      { id: "c1", ask: ["s2"], kill: ["s2"] },
+      { id: "c2", ask: ["s1", "s2", "s4"], kill: ["s4"] },
+      { id: "c3", ask: ["s3", "s4", "s1", "s5"], kill: ["s4"] },
+      { id: "c4", ask: ["s1", "s2", "s3", "s4", "s5"], kill: ["s4", "s5"] },
+      { id: "c5", ask: ["s1", "s4"], kill: ["s5"] },
+      { id: "c6", ask: ["s1", "s2", "s3", "s4"], kill: ["s4", "s5"] },
+      { id: "c7", ask: ["s1", "s5", "s4"], kill: ["s4"] },
+      { id: "c8", ask: ["s1", "s2", "s3", "s5", "s6"], kill: ["s5", "s6"] },
+    ];
+    for (const plan of plans) {
+      const scenario = campaign.find((s) => s.id === plan.id);
+      expect(scenario, plan.id).toBeTruthy();
+      let game = createGame(scenario!);
+      expect(game.status, plan.id).toBe("playing");
+      game = dismissDawn(game);
+      for (const id of plan.ask) game = inquire(game, id);
+      game = execute(toJudgement(game), plan.kill[0]!);
+      if (plan.kill[1]) {
+        expect(game.status, plan.id).toBe("playing");
+        game = acknowledgeReveal(game);
+        expect(game.status, `${plan.id} after night`).toBe("playing");
+        game = dismissDawn(game);
+        game = execute(toJudgement(game), plan.kill[1]);
+      }
+      expect(game.status, plan.id).toBe("won");
+    }
+  });
+});
+
+describe("skirmish", () => {
+  it("deals a legal ongoing game from a seed", () => {
+    const scenario = createSkirmish(2026);
+    const again = createSkirmish(2026);
+    expect(again.players.map((p) => p.role).join()).toBe(scenario.players.map((p) => p.role).join());
+    const game = createGame(scenario);
+    expect(game.status).toBe("playing");
+    expect(scenario.players.filter((p) => p.role === "godfather")).toHaveLength(1);
+    expect(scenario.players.some((p) => p.role === "watcher")).toBe(true);
+    for (const evil of scenario.players.filter((p) => p.role === "godfather" || p.role === "mafioso" || p.role === "janitor" || p.role === "consigliere" || p.role === "consort" || p.role === "disguiser")) {
+      expect(evil.claim).toBeTruthy();
+      expect(["godfather", "mafioso", "janitor", "consigliere", "consort", "disguiser"]).not.toContain(evil.claim);
+    }
+  });
+});

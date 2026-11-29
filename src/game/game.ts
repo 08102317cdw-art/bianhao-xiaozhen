@@ -1,0 +1,308 @@
+import { resolveNight } from "./night.ts";
+import { factionLabel, factionOfRole, roleName } from "./roles.ts";
+import { describeDeath } from "./speech.ts";
+import type {
+  DeathRecord,
+  GameState,
+  Mark,
+  PlayerState,
+  RoleId,
+  Scenario,
+  ScenarioPlayer,
+  TutorialStep,
+} from "./types.ts";
+
+export function createGame(scenario: Scenario): GameState {
+  const players = scenario.players
+    .slice()
+    .sort((a, b) => a.seat - b.seat)
+    .map((spec) => initPlayer(spec, scenario));
+  const blank: GameState = {
+    scenario,
+    day: 1,
+    phase: "dawn",
+    modal: "dawn",
+    status: "playing",
+    endReason: "",
+    inquiriesLeft: scenario.inquiriesPerDay,
+    inquiredToday: [],
+    nightsResolved: 0,
+    players,
+    archives: [],
+    truth: {},
+    spoken: {},
+    deaths: [],
+    log: [],
+    dawnText: "",
+    revealText: "",
+    pendingNight: false,
+    marks: Object.fromEntries(players.map((p) => [p.id, "none" as Mark])),
+    guesses: Object.fromEntries(players.map((p) => [p.id, null])),
+    notes: Object.fromEntries(players.map((p) => [p.id, ""])),
+    tutorialStep: 0,
+    suppressKill: false,
+  };
+  return runNight(blank);
+}
+
+function initPlayer(spec: ScenarioPlayer, scenario: Scenario): PlayerState {
+  const faction = factionOfRole(spec.role);
+  const claim = spec.claim ?? (spec.role === "scrambler" ? "inspector" : spec.role);
+  const towns = scenario.players
+    .filter((p) => p.id !== spec.id && factionOfRole(p.role) === "town")
+    .sort((a, b) => a.seat - b.seat);
+  const evils = scenario.players
+    .filter((p) => p.id !== spec.id && factionOfRole(p.role) === "evil")
+    .sort((a, b) => a.seat - b.seat);
+  return {
+    id: spec.id,
+    seat: spec.seat,
+    name: spec.name,
+    role: spec.role,
+    faction,
+    claim,
+    alive: true,
+    revealed: false,
+    testimonyNight: 0,
+    veteranCharges: spec.role === "veteran" ? 2 : 0,
+    confirmerUsed: false,
+    mimicId: spec.role === "disguiser" ? spec.mimic ?? towns[0]?.id : undefined,
+    bountyTarget: spec.role === "bounty" ? spec.bounty ?? evils[0]?.id : undefined,
+  };
+}
+
+function runNight(state: GameState): GameState {
+  const night = state.nightsResolved + 1;
+  const day = state.nightsResolved === 0 ? state.day : state.day + 1;
+  const result = resolveNight({
+    players: state.players,
+    scenario: state.scenario,
+    night,
+    day,
+    suppressKill: state.suppressKill,
+  });
+  const truth = { ...state.truth };
+  const spoken = { ...state.spoken };
+  for (const [id, stmt] of Object.entries(result.truth)) {
+    truth[id] = [...(state.truth[id] ?? []), stmt];
+  }
+  for (const [id, stmt] of Object.entries(result.spoken)) {
+    spoken[id] = [...(state.spoken[id] ?? []), stmt];
+  }
+  const dawnBody = buildDawn(day, result.deaths, result.players);
+  const judged = judge(result.players, 1);
+  const dawnText = judged.status === "playing" ? dawnBody : `${dawnBody}\n\n${judged.reason}`;
+  return syncTutorial({
+    ...state,
+    day,
+    nightsResolved: night,
+    players: result.players,
+    archives: [...state.archives, result.archive],
+    truth,
+    spoken,
+    deaths: [...state.deaths, ...result.deaths],
+    suppressKill: false,
+    inquiriesLeft: state.scenario.inquiriesPerDay,
+    inquiredToday: [],
+    pendingNight: false,
+    revealText: "",
+    dawnText,
+    log: [...state.log, { kind: "dawn", day, text: dawnText }],
+    status: judged.status,
+    endReason: judged.reason,
+    phase: judged.status === "playing" ? "dawn" : "ended",
+    modal: "dawn",
+  });
+}
+
+export function judge(players: PlayerState[], executionsLeft = 0): { status: GameState["status"]; reason: string } {
+  const living = players.filter((p) => p.alive);
+  const evil = living.filter((p) => p.faction === "evil").length;
+  const nonEvil = living.length - evil;
+  if (evil === 0) {
+    return { status: "won", reason: "黑手党已全部出局。" };
+  }
+  if (nonEvil === 0 || evil >= nonEvil + executionsLeft) {
+    return {
+      status: "lost",
+      reason: `邪恶 ${evil} 人，非邪恶 ${nonEvil} 人，还能处刑 ${executionsLeft} 次。`,
+    };
+  }
+  return { status: "playing", reason: "" };
+}
+
+function buildDawn(day: number, deaths: DeathRecord[], players: PlayerState[]): string {
+  if (deaths.length === 0) return `第${day}日 · 平安夜`;
+  return `第${day}日\n${deaths.map((d) => describeDeath(d, players)).join("\n")}`;
+}
+
+export function dismissDawn(state: GameState): GameState {
+  if (state.modal !== "dawn") return state;
+  if (state.status !== "playing") return { ...state, modal: "end", phase: "ended" };
+  return syncTutorial({
+    ...state,
+    modal: null,
+    phase: "inquiry",
+    inquiriesLeft: state.scenario.inquiriesPerDay,
+    inquiredToday: [],
+  });
+}
+
+export function inquireBlock(state: GameState, id: string): string | null {
+  if (state.status !== "playing") return "本案已经结束。";
+  if (state.modal) return "先把眼前的公示看完。";
+  if (state.phase !== "inquiry") return "现在不是问询的时候。";
+  const player = state.players.find((p) => p.id === id);
+  if (!player) return "没有这个人。";
+  if (!player.alive) return "死者不能再问。死亡信息都在案卷里。";
+  if (state.inquiredToday.includes(id)) return "今日已经问过此人。";
+  if (state.inquiriesLeft <= 0) return "今日的问询次数已经用完。";
+  return null;
+}
+
+export function inquire(state: GameState, id: string): GameState {
+  if (inquireBlock(state, id)) return state;
+  const player = state.players.find((p) => p.id === id);
+  if (!player) return state;
+  const stmts = (state.spoken[id] ?? []).filter((s) => s.night <= state.nightsResolved);
+  const text = `${player.name}自称${roleName(player.claim)}。\n${stmts.map((s) => s.text).join("\n")}`;
+  return syncTutorial({
+    ...state,
+    players: state.players.map((p) => (p.id === id ? { ...p, testimonyNight: state.nightsResolved } : p)),
+    inquiriesLeft: state.inquiriesLeft - 1,
+    inquiredToday: [...state.inquiredToday, id],
+    log: [...state.log, { kind: "inquiry", day: state.day, playerId: id, text }],
+  });
+}
+
+export function toJudgement(state: GameState): GameState {
+  if (state.phase !== "inquiry" || state.status !== "playing" || state.modal) return state;
+  return { ...state, phase: "execution" };
+}
+
+export function executeBlock(state: GameState, id: string): string | null {
+  if (state.status !== "playing") return "本案已经结束。";
+  if (state.modal) return "先把眼前的公示看完。";
+  if (state.phase !== "execution") return "现在不是裁决的时候。";
+  const player = state.players.find((p) => p.id === id);
+  if (!player) return "没有这个人。";
+  if (!player.alive) return "此人已经死了。";
+  return null;
+}
+
+export function execute(state: GameState, id: string): GameState {
+  if (executeBlock(state, id)) return state;
+  const player = state.players.find((p) => p.id === id);
+  if (!player) return state;
+  const words = (state.truth[id] ?? []).map((s) => s.text).join("\n");
+  const record: DeathRecord = {
+    playerId: id,
+    night: null,
+    day: state.day,
+    cause: "execution",
+    cleaned: false,
+    role: player.role,
+    lastWords: words,
+  };
+  const players = state.players.map((p) =>
+    p.id === id ? { ...p, alive: false, revealed: true, died: record } : p,
+  );
+  const judged = judge(players, 0);
+  const lines = [
+    `${player.seat}号 · ${roleName(player.role)} · ${factionLabel(player.faction)}`,
+    player.claim === player.role ? "自称属实" : `伪装成${roleName(player.claim)}`,
+    (words.split("\n")[0] ?? "") || "当晚无行动",
+  ];
+  if (player.role === "scapegoat") lines.push("下一夜黑手党按兵。");
+  if (judged.reason) lines.push(judged.reason);
+  const revealText = lines.join("\n");
+  return syncTutorial({
+    ...state,
+    players,
+    deaths: [...state.deaths, record],
+    status: judged.status,
+    endReason: judged.reason,
+    suppressKill: state.suppressKill || player.role === "scapegoat",
+    revealText,
+    pendingNight: judged.status === "playing",
+    phase: judged.status === "playing" ? "reveal" : "ended",
+    modal: "reveal",
+    log: [...state.log, { kind: "execution", day: state.day, playerId: id, text: revealText }],
+  });
+}
+
+export function acknowledgeReveal(state: GameState): GameState {
+  if (state.modal !== "reveal") return state;
+  if (state.pendingNight && state.status === "playing") return runNight({ ...state, modal: null });
+  return { ...state, modal: "end", phase: "ended", pendingNight: false };
+}
+
+export function spare(state: GameState): GameState {
+  if (state.phase !== "execution" || state.status !== "playing" || state.modal) return state;
+  const forfeited = judge(state.players, 0);
+  if (forfeited.status === "lost") {
+    return {
+      ...state,
+      status: "lost",
+      endReason: forfeited.reason,
+      phase: "ended",
+      modal: "end",
+      pendingNight: false,
+    };
+  }
+  return runNight({
+    ...state,
+    log: [...state.log, { kind: "spare", day: state.day, text: "今夜没有处刑。" }],
+  });
+}
+
+export function setMark(state: GameState, id: string, mark: Mark): GameState {
+  return { ...state, marks: { ...state.marks, [id]: mark } };
+}
+
+export function setGuess(state: GameState, id: string, guess: RoleId | null): GameState {
+  return { ...state, guesses: { ...state.guesses, [id]: guess } };
+}
+
+export function setNote(state: GameState, id: string, note: string): GameState {
+  return { ...state, notes: { ...state.notes, [id]: note } };
+}
+
+export function acknowledgeCoach(state: GameState): GameState {
+  const steps = state.scenario.tutorial ?? [];
+  const step = steps[state.tutorialStep];
+  if (!step) return state;
+  if (step.kind !== "tap" && !stepSatisfied(step, state)) return state;
+  return syncTutorial({ ...state, tutorialStep: state.tutorialStep + 1 });
+}
+
+export function livingTally(state: GameState): { evil: number; nonEvil: number; alive: number } {
+  const alive = state.players.filter((p) => p.alive);
+  const evil = alive.filter((p) => p.faction === "evil").length;
+  return { evil, nonEvil: alive.length - evil, alive: alive.length };
+}
+
+function syncTutorial(state: GameState): GameState {
+  const steps = state.scenario.tutorial;
+  if (!steps?.length) return state;
+  let index = state.tutorialStep;
+  while (index < steps.length) {
+    const step = steps[index];
+    if (!step || step.kind === "tap" || !stepSatisfied(step, state)) break;
+    index += 1;
+  }
+  if (index === state.tutorialStep) return state;
+  return { ...state, tutorialStep: index };
+}
+
+function stepSatisfied(step: TutorialStep, state: GameState): boolean {
+  if (step.kind === "inquire" && step.playerId) {
+    const player = state.players.find((p) => p.id === step.playerId);
+    return !!player && (player.testimonyNight > 0 || player.revealed);
+  }
+  if (step.kind === "execute" && step.playerId) {
+    const player = state.players.find((p) => p.id === step.playerId);
+    return !!player && !player.alive && player.died?.cause === "execution";
+  }
+  return false;
+}
