@@ -10,8 +10,7 @@ import { Play } from "./ui/Play.tsx";
 import { RoleCard, RoleGlyph } from "./ui/glyphs.tsx";
 import { AudioToggle } from "./ui/AudioToggle.tsx";
 import { readSoundPreference, TownAudio, writeSoundPreference } from "./audio.ts";
-import townMap from "./assets/town-map.jpg";
-import stageArt from "./assets/stage-art.jpg";
+import { CaseSketch, CitySketch } from "./ui/SketchArt.tsx";
 import "./ui/shell.css";
 
 const factions: Faction[] = ["town", "neutral", "evil"];
@@ -240,9 +239,9 @@ function MapScreen({
   return (
     <main className="shell-width shell-main">
       <section className="archive-hero" aria-labelledby="archive-title">
-        <img className="archive-scene" src={townMap} alt="" fetchPriority="high" />
+        <CitySketch className="archive-scene" />
         <div className="archive-hero-copy">
-          <h1 id="archive-title">巡夜案卷</h1>
+          <h1 id="archive-title">小镇案卷</h1>
           <p>核对口供，找出黑手党。</p>
           <div className="archive-hero-actions">
             {continueMatch ? (
@@ -283,7 +282,7 @@ function MapScreen({
                   onClick={() => onOpen(node.scenario)}
                 >
                   <span className="archive-card-art">
-                    <StagePreview index={index} />
+                    <CaseSketch className="stage-preview" motif={index} />
                     <span className="archive-card-meta">
                       <span className="archive-id">{node.label}</span>
                       {node.id === inProgress ? <span className="archive-state is-active">在查</span> : null}
@@ -319,15 +318,6 @@ function MapScreen({
         ) : null}
       </section>
     </main>
-  );
-}
-
-function StagePreview({ index }: { index: number }) {
-  const position = `${(index % 3) * 50}% ${Math.floor(index / 3) * 50}%`;
-  return (
-    <span className="stage-preview" aria-hidden="true">
-      <span className="stage-preview-tile" style={{ backgroundImage: `url(${stageArt})`, backgroundPosition: position }} />
-    </span>
   );
 }
 
@@ -384,7 +374,7 @@ function Briefing({ scenario, onBack, onStart }: { scenario: Scenario; onBack: (
     >
       <div className="briefing-overview">
         <div className="briefing-art" aria-hidden="true">
-          {artIndex === null ? <img src={townMap} alt="" /> : <StagePreview index={artIndex} />}
+          <CaseSketch className="stage-preview" motif={artIndex ?? "free"} />
         </div>
         <details className="briefing-details" open={scenario.mode === "tutorial"}>
           <summary>{scenario.mode === "skirmish" ? `${scenario.subtitle} · 夜巡规则` : scenario.subtitle}</summary>
