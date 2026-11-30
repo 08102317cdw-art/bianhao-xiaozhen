@@ -8,13 +8,14 @@ import { customCaseError, defaultCustomCase, type CustomCaseDraft } from "./game
 import { loadSave, writeSave, type SaveData } from "./game/storage.ts";
 import type { Faction, GameState, RoleId, Scenario } from "./game/types.ts";
 import { Play } from "./ui/Play.tsx";
-import { RoleCard, RoleGlyph } from "./ui/glyphs.tsx";
+import { RoleGlyph } from "./ui/glyphs.tsx";
 import { AudioButton, AudioSettings } from "./ui/AudioSettings.tsx";
 import { readSoundPreference, TownAudio, writeSoundPreference, type AudioVolumes } from "./audio.ts";
 import { CaseSketch } from "./ui/SketchArt.tsx";
 import { CustomCase } from "./ui/CustomCase.tsx";
 import { CampaignMap } from "./ui/CampaignMap.tsx";
 import { UpdateNotices } from "./ui/UpdateNotices.tsx";
+import { BriefingRoster } from "./ui/BriefingRoster.tsx";
 import "./ui/shell.css";
 
 const factions: Faction[] = ["town", "neutral", "evil"];
@@ -184,8 +185,9 @@ export default function App() {
       {activeRole ? (
         <ShellSheet
           title={activeRole.name}
+          className="role-reference"
+          backdropHint="点击空白处以关闭"
           onDismiss={() => setCodexRole(null)}
-          actions={<button className="btn go" type="button" onClick={() => setCodexRole(null)}>关闭</button>}
         >
           <div className={`role-folio is-${activeRole.faction}`}>
             <div className="role-folio-emblem" aria-hidden="true"><RoleGlyph role={activeRole.id} /></div>
@@ -308,13 +310,6 @@ function Briefing({ scenario, onBack, onStart, onOpenRole }: {
   onStart: () => void;
   onOpenRole: (role: RoleId) => void;
 }) {
-  const groups = new Map<Faction, Map<RoleId, number>>();
-  for (const player of scenario.players) {
-    const faction = factionOfRole(player.role);
-    const bucket = groups.get(faction) ?? new Map<RoleId, number>();
-    bucket.set(player.role, (bucket.get(player.role) ?? 0) + 1);
-    groups.set(faction, bucket);
-  }
   const campaignIndex = campaign.findIndex((level) => level.id === scenario.id);
   const artIndex = scenario.id === tutorial.id ? 0 : campaignIndex < 0 ? null : campaignIndex + 1;
   const chapter = chapters.find((item) => item.scenarios.some((entry) => entry.id === scenario.id));
@@ -336,40 +331,23 @@ function Briefing({ scenario, onBack, onStart, onOpenRole }: {
           <p className="briefing-copy">{scenario.briefing}</p>
         </details>
       </div>
-      <div className="briefing-roster">
-        <div className="briefing-roster-heading"><h3>本局名册</h3><span>{scenario.players.length} 人 · 点卡片查看技能</span></div>
-        {factions.map((faction) => {
-          const bucket = groups.get(faction);
-          if (!bucket) return null;
-          const count = [...bucket.values()].reduce((sum, n) => sum + n, 0);
-          return (
-            <div className={`briefing-group is-${faction}`} key={faction}>
-              <div className="briefing-group-title"><strong>{factionLabel(faction)}</strong><span>{count} 人</span></div>
-              <div className="briefing-role-cards">
-                {[...bucket.entries()].map(([role, n]) => (
-                  <button className="briefing-role" key={role} type="button" onClick={() => onOpenRole(role)} aria-label={`查看${roleName(role)}的技能`}>
-                    <RoleCard faction={faction} role={role} label={n > 1 ? `${roleName(role)}×${n}` : roleName(role)} />
-                  </button>
-                ))}
-              </div>
-            </div>
-          );
-        })}
-      </div>
+      <BriefingRoster players={scenario.players} onOpenRole={onOpenRole} />
     </ShellSheet>
   );
 }
 
-function ShellSheet({ title, onDismiss, actions, children, className, code }: {
+function ShellSheet({ title, onDismiss, actions, children, className, code, backdropHint }: {
   title: string;
   onDismiss: () => void;
-  actions: ReactNode;
+  actions?: ReactNode;
   children: ReactNode;
   className?: string;
   code?: string;
+  backdropHint?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  const hintId = useId();
   useEffect(() => {
     const dialog = ref.current;
     dialog?.showModal();
@@ -381,6 +359,7 @@ function ShellSheet({ title, onDismiss, actions, children, className, code }: {
       ref={ref}
       className={className ? `shell-sheet ${className}` : "shell-sheet"}
       aria-labelledby={titleId}
+      aria-describedby={backdropHint ? hintId : undefined}
       onCancel={(event) => { event.preventDefault(); onDismiss(); }}
       onClick={(event) => { if (event.target === event.currentTarget) onDismiss(); }}
     >
@@ -393,8 +372,9 @@ function ShellSheet({ title, onDismiss, actions, children, className, code }: {
           <button className="shell-sheet-close" type="button" aria-label="关闭窗口" onClick={onDismiss}>×</button>
         </header>
         <div className="shell-sheet-content">{children}</div>
-        <footer className="shell-sheet-actions">{actions}</footer>
+        {actions ? <footer className="shell-sheet-actions">{actions}</footer> : null}
       </div>
+      {backdropHint ? <button id={hintId} className="sheet-backdrop-hint" type="button" onClick={onDismiss}>{backdropHint}</button> : null}
     </dialog>
   );
 }

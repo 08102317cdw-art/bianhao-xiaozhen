@@ -230,8 +230,72 @@
 .briefing-group.is-neutral .briefing-group-title strong { color: #225457; }
 .briefing-group.is-evil .briefing-group-title strong { color: #843e36; }
 .briefing-role-cards { display: flex; flex-wrap: wrap; align-items: stretch; gap: 7px; --card-width: 72px; --card-height: 78px; --card-icon: 32px; }
-.briefing-role { padding: 0; background: none; border: 0; border-radius: var(--card-radius, 9px); }
+.briefing-role {
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: var(--card-radius, 9px);
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
 .briefing-role:hover .rcard { border-color: var(--tile-stamp); }
+.briefing-role[data-peeking="true"] .rcard { outline: 2px solid var(--tile-stamp); outline-offset: 1px; }
+.briefing-roster { position: relative; }
+.briefing-gestures { margin: 0 0 8px; color: #615344; font-size: .8rem; }
+.role-quick-note {
+  position: absolute;
+  z-index: 2;
+  width: min(226px, 100%);
+  padding: 8px 11px;
+  pointer-events: none;
+  color: var(--paper-ink);
+  background: #fcf2dd;
+  border: 1px solid #a98b67;
+  border-inline-start: 3px solid #98513a;
+  border-radius: 5px 10px 6px 8px;
+  box-shadow: 1px 5px 11px #30291c44;
+  font-size: .88rem;
+}
+.role-quick-note strong { display: block; margin-bottom: 2px; }
+.role-quick-note p { margin: 0; }
+
+.shell-sheet.role-reference {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  overflow: auto;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.role-reference[open] { display: grid; align-content: center; justify-items: center; gap: 9px; }
+.role-reference .shell-sheet-card {
+  grid-template-rows: auto minmax(0, 1fr);
+  width: min(100%, 565px);
+  max-height: calc(100dvh - 92px);
+  overflow: hidden;
+  border: 1px solid #b9a88b;
+  border-radius: 7px 14px 10px 9px;
+  background: var(--paper);
+  box-shadow: 4px 5px #b4ab8a80, 0 20px 47px #0508078c;
+}
+.role-reference .shell-sheet-heading { background: #e5d6be; }
+.sheet-backdrop-hint {
+  min-height: 44px;
+  color: #f4e9d3;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  font-size: .9rem;
+}
+.sheet-backdrop-hint:hover { text-decoration: underline; text-underline-offset: .22em; }
 .role-folio { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: start; gap: 16px; }
 .role-folio-emblem {
   display: grid;
