@@ -6,6 +6,7 @@ export function speak(input: SpeechInput, nameOf: (id: string) => string): State
   const n = `第${night}夜`;
   const facts: Fact[] = [];
   const nm = nameOf;
+  const visit = (id: string) => `[${nm(id)}]`;
 
   const visits = (tos: string[]) => {
     facts.push({ k: "visits", night, who: actorId, tos });
@@ -53,7 +54,7 @@ export function speak(input: SpeechInput, nameOf: (id: string) => string): State
         visitors: kind.visitors,
       });
       const seen = kind.visitors.length ? kind.visitors.map(nm).join("、") : "无人";
-      text = `${n} 观察${nm(kind.house)}：${seen}`;
+      text = `${n} 观察${visit(kind.house)}：${seen}`;
       break;
     }
     case "protect": {
@@ -61,11 +62,11 @@ export function speak(input: SpeechInput, nameOf: (id: string) => string): State
       controlled(actorId, false);
       facts.push({ k: "killOutcome", night, who: kind.target, outcome: kind.outcome });
       if (kind.outcome === "stopped") {
-        text = `${n} 护理${nm(kind.target)}，挡住夜袭`;
+        text = `${n} 护理${visit(kind.target)}，挡住夜袭`;
       } else if (kind.outcome === "died") {
-        text = `${n} 护理${nm(kind.target)}，夜袭落下`;
+        text = `${n} 护理${visit(kind.target)}，夜袭落下`;
       } else {
-        text = `${n} 护理${nm(kind.target)}，没有夜袭`;
+        text = `${n} 护理${visit(kind.target)}，没有夜袭`;
       }
       break;
     }
@@ -73,21 +74,21 @@ export function speak(input: SpeechInput, nameOf: (id: string) => string): State
       visits([kind.target]);
       controlled(actorId, false);
       facts.push({ k: "appFaction", who: kind.target, faction: kind.faction });
-      text = `${n} 查${nm(kind.target)}：${factionLabel(kind.faction)}`;
+      text = `${n} 查${visit(kind.target)}：${factionLabel(kind.faction)}`;
       break;
     }
     case "track": {
       visits([kind.target]);
       controlled(actorId, false);
       facts.push({ k: "visits", night, who: kind.target, tos: kind.tos });
-      text = `${n} 跟踪${nm(kind.target)}：${destPhrase(kind.tos, nm)}`;
+      text = `${n} 跟踪${visit(kind.target)}：${destPhrase(kind.tos, nm)}`;
       break;
     }
     case "sheriff": {
       visits([kind.target]);
       controlled(actorId, false);
       facts.push({ k: "appSus", who: kind.target, suspicious: kind.suspicious });
-      text = `${n} 看${nm(kind.target)}：${kind.suspicious ? "可疑" : "不可疑"}`;
+      text = `${n} 看${visit(kind.target)}：${kind.suspicious ? "可疑" : "不可疑"}`;
       break;
     }
     case "medium-none": {
@@ -106,13 +107,13 @@ export function speak(input: SpeechInput, nameOf: (id: string) => string): State
       visits([kind.target]);
       controlled(actorId, false);
       facts.push({ k: "role", who: kind.target, role: kind.role });
-      text = `${n} 死者${nm(kind.target)}是${roleName(kind.role)}`;
+      text = `${n} 死者${visit(kind.target)}是${roleName(kind.role)}`;
       break;
     }
     case "guard": {
       visits([kind.target]);
       controlled(actorId, false);
-      text = kind.intercepted ? `${n} 替${nm(kind.target)}挡刀` : `${n} 保护${nm(kind.target)}`;
+      text = kind.intercepted ? `${n} 替${visit(kind.target)}挡刀` : `${n} 保护${visit(kind.target)}`;
       break;
     }
     case "confirm-idle": {
@@ -125,13 +126,13 @@ export function speak(input: SpeechInput, nameOf: (id: string) => string): State
       visits([kind.target]);
       controlled(actorId, false);
       facts.push({ k: "role", who: kind.target, role: kind.role });
-      text = `${n} 验明${nm(kind.target)}：${roleName(kind.role)}`;
+      text = `${n} 验明${visit(kind.target)}：${roleName(kind.role)}`;
       break;
     }
     case "swap": {
       visits([kind.a, kind.b]);
       controlled(actorId, false);
-      text = `${n} 对调${nm(kind.a)}与${nm(kind.b)}`;
+      text = `${n} 对调${visit(kind.a)}与${visit(kind.b)}`;
       break;
     }
     case "alert": {
@@ -151,52 +152,52 @@ export function speak(input: SpeechInput, nameOf: (id: string) => string): State
       controlled(actorId, false);
       facts.push({ k: "trueFaction", who: kind.target, faction: kind.faction });
       const door = kind.visited ? "上门" : "留家";
-      text = `契约${nm(kind.target)}，真实阵营：${factionLabel(kind.faction)}。${n} ${door}`;
+      text = `契约${kind.visited ? visit(kind.target) : nm(kind.target)}，真实阵营：${factionLabel(kind.faction)}。${n} ${door}`;
       break;
     }
     case "journal": {
       visits([kind.target]);
       controlled(actorId, false);
       facts.push({ k: "visits", night, who: kind.target, tos: kind.tos });
-      text = `${n} 采访${nm(kind.target)}：${destPhrase(kind.tos, nm)}`;
+      text = `${n} 采访${visit(kind.target)}：${destPhrase(kind.tos, nm)}`;
       break;
     }
     case "kill": {
       visits([kind.target]);
       controlled(actorId, false);
-      text = `${n} 夜袭${nm(kind.target)}`;
+      text = `${n} 夜袭${visit(kind.target)}`;
       break;
     }
     case "clean": {
       visits([kind.target]);
       controlled(actorId, false);
       if (kind.result === "wiped") {
-        text = `${n} 清理${nm(kind.target)}，被抹去`;
+        text = `${n} 清理${visit(kind.target)}，被抹去`;
       } else if (kind.result === "exposed") {
-        text = `${n} 清理${nm(kind.target)}，没抹掉`;
+        text = `${n} 清理${visit(kind.target)}，没抹掉`;
       } else {
-        text = `${n} 清理${nm(kind.target)}，对方没死`;
+        text = `${n} 清理${visit(kind.target)}，对方没死`;
       }
       break;
     }
     case "block": {
       visits([kind.target]);
       controlled(actorId, false);
-      controlled(kind.target, true);
-      text = `${n} 拦住${nm(kind.target)}`;
+      if (kind.applied !== false) controlled(kind.target, true);
+      text = kind.applied === false ? `${n} 试图拦截${visit(kind.target)}，对方已行动` : `${n} 拦住${visit(kind.target)}`;
       break;
     }
     case "consig": {
       visits([kind.target]);
       controlled(actorId, false);
       facts.push({ k: "role", who: kind.target, role: kind.role });
-      text = `${n} 摸清${nm(kind.target)}：${roleName(kind.role)}`;
+      text = `${n} 摸清${visit(kind.target)}：${roleName(kind.role)}`;
       break;
     }
     case "disguise": {
       visits(kind.visited ? [kind.target] : []);
       controlled(actorId, false);
-      text = kind.visited ? `${n} 对照${nm(kind.target)}` : `${n} 维持伪装`;
+      text = kind.visited ? `${n} 对照${visit(kind.target)}` : `${n} 维持伪装`;
       break;
     }
     case "scrambler-true": {

@@ -72,7 +72,7 @@ function buildSkirmish(seed: number): Scenario {
     const pool = rng() < 0.75 ? TOWN : NEUTRAL;
     roles.push(pick(rng, pool));
   }
-  return buildCase({ id: `skirmish-${seed}`, seed, title: "自制案件", roles, inquiries: size <= 6 ? 3 : 4 }, rng);
+  return buildCase({ id: `skirmish-${seed}`, seed, title: "自制案件", roles, inquiries: 2 + Math.floor(size / 3) }, rng);
 }
 
 function buildCase({ id, seed, title, roles, inquiries }: {

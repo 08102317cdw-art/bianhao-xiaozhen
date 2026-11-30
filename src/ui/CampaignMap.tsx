@@ -3,6 +3,7 @@ import { campaign, chapters, tutorial, type CampaignChapter } from "../game/scen
 import type { SaveData } from "../game/storage.ts";
 import type { GameState, Scenario } from "../game/types.ts";
 import { CaseSketch, CitySketch, InkDrawing } from "./SketchArt.tsx";
+import ringRoadArt from "../assets/ring-road.jpg";
 import "./campaign-map.css";
 
 function MapIcon({ name }: { name: "back" | "open" | "lock" | "check" }) {
@@ -27,7 +28,9 @@ function ChapterCover({ chapter, completed, onOpen }: {
   const CoverText = expanded ? "div" : "span";
   const content = <>
     <span className="chapter-cover-paper" aria-hidden="true" />
-    <span className="chapter-cover-city" aria-hidden="true"><CitySketch className="chapter-city-drawing" /></span>
+    <span className="chapter-cover-city" aria-hidden="true">
+      {chapter.id === "ring-road" ? <img src={ringRoadArt} alt="" width={1536} height={1024} fetchPriority="high" /> : <CitySketch className="chapter-city-drawing" />}
+    </span>
     <CoverText className="chapter-cover-copy">
       <span className="chapter-tab">第 {chapter.number} 章</span>
       {expanded ? <h1 id="campaign-heading" tabIndex={-1}>{chapter.title}</h1> : <strong className="chapter-name">{chapter.title}</strong>}

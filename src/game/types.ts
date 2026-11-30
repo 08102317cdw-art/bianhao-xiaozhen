@@ -89,7 +89,7 @@ export type SpeechKind =
   | { type: "journal"; target: string; tos: string[] }
   | { type: "kill"; target: string }
   | { type: "clean"; target: string; result: "wiped" | "miss" | "exposed" }
-  | { type: "block"; target: string }
+  | { type: "block"; target: string; applied?: boolean }
   | { type: "consig"; target: string; role: RoleId }
   | { type: "disguise"; target: string; visited: boolean }
   | { type: "scrambler-true"; target: string };

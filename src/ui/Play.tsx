@@ -3,11 +3,11 @@ import type { SoundCue, TownAudio } from "../audio.ts";
 import { deckTallies, findConflicts, publicBundles } from "../game/conflicts.ts";
 import {
   acknowledgeCoach, acknowledgeReveal, dismissDawn, execute, executeBlock,
-  inquire, inquireBlock, spare, toJudgement,
+  inquire, inquireBlock, setMark, spare, toJudgement,
 } from "../game/game.ts";
 import { factionOfRole, roleName } from "../game/roles.ts";
 import { campaign } from "../game/scenarios.ts";
-import type { Faction, GameState, PlayerState, RoleId } from "../game/types.ts";
+import type { Faction, GameState, Mark, PlayerState, RoleId } from "../game/types.ts";
 import { RoleCard } from "./glyphs.tsx";
 import { NightTransition } from "./NightTransition.tsx";
 import { CaseSketch } from "./SketchArt.tsx";
@@ -18,6 +18,7 @@ type DragState = { id: string; pointer: number; x: number; y: number; start: num
 type Cutscene = "deal" | "night" | "attack";
 
 const phaseNames = { inquiry: "问询", execution: "处刑", dawn: "黎明", reveal: "公示", ended: "结案" };
+const markLabels: Record<Mark, string> = { trusted: "可信", suspect: "可疑", none: "清除标记" };
 const sceneNames = { deal: "洗牌", night: "入夜", attack: "夜袭" };
 const logNames = { dawn: "黎明", inquiry: "口供", execution: "公示", spare: "跳过处刑", note: "备忘" };
 const symbolPaths = {
@@ -66,6 +67,10 @@ export function Play({
   const [cutscene, setCutscene] = useState<Cutscene | null>(showOpening ? "deal" : null);
   const [announced, setAnnounced] = useState(0);
   const [reviewing, setReviewing] = useState(false);
+  const [markedSeat, setMarkedSeat] = useState<PlayerState | null>(null);
+  const [rosterOpen, setRosterOpen] = useState(false);
+  const lastTap = useRef<{ id: string; time: number } | null>(null);
+  const wasDragged = useRef(false);
   const drag = useRef<DragState | null>(null);
   const board = useRef<HTMLDivElement>(null);
   const timeline = useRef<HTMLDivElement>(null);
@@ -84,13 +89,15 @@ export function Play({
     : isDawn ? tonight.length ? "死亡公布" : "黎明" : phaseNames[game.phase];
   const artIndex = campaign.findIndex((scenario) => scenario.id === game.scenario.id) + 1;
   const canDrag = game.phase === "inquiry" || game.phase === "execution";
-  const blocked = (!!game.modal && !review) || !!cutscene;
+  const blocked = (!!game.modal && !review) || !!cutscene || !!markedSeat || rosterOpen;
   const step = game.scenario.tutorial?.[game.tutorialStep];
-  const used = game.scenario.inquiriesPerDay - game.inquiriesLeft;
+  const used = game.inquiredToday.length;
+  const quota = used + game.inquiriesLeft;
   const middle = Math.ceil(game.players.length / 2);
   const left = game.players.slice(0, middle);
   const right = game.players.slice(middle).reverse();
-  const overflow = deckTallies(game).find((row) => row.overflow);
+  const tallies = deckTallies(game);
+  const overflow = tallies.find((row) => row.overflow);
   const seats = useMemo(() => game.players.map((player) => player.seat), [game.players]);
   const rounds = roundTimeline(game, notices, announced, !cutscene);
   const conflicts = useMemo(() => findConflicts(publicBundles(game), (id) => {
@@ -172,6 +179,7 @@ export function Play({
     const view = cardView(hidden ? { ...person, revealed: false } : person, review);
     const dead = !hidden && !person.alive;
     const active = focusPlayer?.id === person.id;
+    const mark = game.marks[person.id] ?? "none";
     const canDrop = game.phase === "inquiry" ? !inquireBlock(game, person.id)
       : game.phase === "execution" ? !executeBlock(game, person.id) : false;
     return (
@@ -181,10 +189,20 @@ export function Play({
         type="button"
         className={active ? "seat on" : "seat"}
         aria-pressed={active}
-        aria-label={`${person.seat}号，${view.role === "unknown" ? "身份未知" : view.label}${dead ? "，已死亡" : ""}`}
-        onClick={() => setFocus(person.id)}
+        aria-label={`${person.seat}号，${view.role === "unknown" ? "身份未知" : view.label}${dead ? "，已死亡" : ""}${mark !== "none" ? `，标记${markLabels[mark]}` : ""}`}
+        onClick={(event) => {
+          setFocus(person.id);
+          if (!canDrag || event.detail === 0 || wasDragged.current) return;
+          const previous = lastTap.current;
+          if (previous?.id === person.id && event.timeStamp - previous.time <= 380) {
+            lastTap.current = null;
+            setMarkedSeat(person);
+          } else lastTap.current = { id: person.id, time: event.timeStamp };
+        }}
         onPointerDown={(event) => {
-          if (!canDrop || !event.isPrimary || event.button !== 0) return;
+          if (!event.isPrimary || event.button !== 0) return;
+          wasDragged.current = false;
+          if (!canDrop) return;
           event.currentTarget.setPointerCapture(event.pointerId);
           drag.current = { id: person.id, pointer: event.pointerId, x: event.clientX, y: event.clientY, start: event.timeStamp, moved: false };
         }}
@@ -196,6 +214,8 @@ export function Play({
             if (Math.hypot(event.clientX - current.x, event.clientY - current.y) < 6) return;
           }
           current.moved = true;
+          wasDragged.current = true;
+          lastTap.current = null;
           setGhost({ id: person.id, x: event.clientX, y: event.clientY });
           setOver(!!document.elementFromPoint(event.clientX, event.clientY)?.closest("[data-drop]"));
         }}
@@ -204,6 +224,7 @@ export function Play({
         onLostPointerCapture={(event) => clearDrag(event.pointerId)}
       >
         <RoleCard faction={view.faction} role={view.role} seat={person.seat} dead={dead} label={view.label} />
+        {mark !== "none" && <span aria-hidden="true" className="seat-mark" data-mark={mark}>{mark === "trusted" ? "✓" : "?"}</span>}
       </button>
     );
   }
@@ -228,7 +249,10 @@ export function Play({
       <main className={over ? "center drop hot" : "center drop"} data-drop="true" inert={blocked}>
         <header className="flow-head">
           <div className="flow-heading"><span className="flow-heading-icon"><BoardSymbol name="note" /></span><div><h2>流程记录</h2><p>{selected && focusPlayer ? `${focusPlayer.seat} 号 · ${selected.role === "unknown" ? "身份待查" : selected.label}` : "选择座位查看"}</p></div></div>
-          {canDrag ? <span className="drop-label" title={`长按座位卡片并拖入${phase}`}><BoardSymbol name="drop" />拖入{phase}</span> : null}
+          {canDrag || review ? <div className="flow-tools">
+            <button className="btn ghost" type="button" onClick={() => setRosterOpen(true)}>名册</button>
+            {canDrag && focusPlayer ? <button className="btn ghost" type="button" onClick={() => setMarkedSeat(focusPlayer)}>标记</button> : null}
+          </div> : null}
         </header>
         {step && game.status === "playing" && !game.modal ? <p className="coach-line">{step.body}</p> : null}
         <div className="flow-scroll" ref={timeline} role="log" aria-label="按昼夜归档的流程记录" aria-relevant="additions" tabIndex={0}>
@@ -270,10 +294,10 @@ export function Play({
       <aside className="rail rail-right" aria-label="右侧座位" inert={blocked}><div className="seat-list">{right.map(renderSeat)}</div></aside>
 
       <footer className="phasebar" inert={blocked}>
-        <div className="phase-label" aria-label={game.phase === "inquiry" ? `问询阶段，已问 ${used} 人，共可问 ${game.scenario.inquiriesPerDay} 人` : game.phase === "execution" ? "处刑阶段，可处刑 1 人" : `${phase}阶段`}>
+        <div className="phase-label" aria-label={game.phase === "inquiry" ? `问询阶段，已问 ${used} 人，共可问 ${quota} 人` : game.phase === "execution" ? "处刑阶段，可处刑 1 人" : `${phase}阶段`}>
           <span className="phase-seal"><BoardSymbol name={canDrag ? game.phase === "execution" ? "execution" : "inquiry" : "note"} /></span>
-          <div><strong>{phase}</strong>{game.phase === "inquiry" ? <span className="phase-count">{used}/{game.scenario.inquiriesPerDay}</span> : null}</div>
-          {game.phase === "inquiry" && game.scenario.inquiriesPerDay <= 8 ? <span className="phase-pips" aria-hidden="true">{Array.from({ length: game.scenario.inquiriesPerDay }, (_, index) => <i data-used={index < used} key={index} />)}</span> : null}
+          <div><strong>{phase}</strong>{game.phase === "inquiry" ? <span className="phase-count">{used}/{quota}</span> : null}</div>
+          {game.phase === "inquiry" && quota <= 8 ? <span className="phase-pips" aria-hidden="true">{Array.from({ length: quota }, (_, index) => <i data-used={index < used} key={index} />)}</span> : null}
         </div>
         <div className="phase-actions">
           {game.phase === "inquiry" && step?.kind === "tap" ? (
@@ -291,6 +315,43 @@ export function Play({
           {soundControl}
         </div>
       </footer>
+
+      {rosterOpen ? (
+        <div className="overlay" onClick={() => setRosterOpen(false)} onKeyDown={(event) => {
+          if (event.key === "Escape") setRosterOpen(false);
+        }}>
+          <div className="sheet-card match-sheet" role="dialog" aria-modal="true" aria-labelledby="roster-title" onClick={(event) => event.stopPropagation()}>
+            <h2 id="roster-title">本局名册</h2>
+            <table className="match-roster">
+              <thead><tr><th scope="col">角色</th><th scope="col">名额</th><th scope="col">已证实</th><th scope="col">仅自称</th></tr></thead>
+              <tbody>{tallies.map((row) => <tr key={row.role} data-overflow={row.overflow}>
+                <th scope="row">{row.name}{row.overflow ? <small>超出名册</small> : null}</th>
+                <td>{row.deck}</td><td>{row.confirmed}</td><td>{row.claims}</td>
+              </tr>)}</tbody>
+            </table>
+            <button className="btn go" type="button" autoFocus onClick={() => setRosterOpen(false)}>关闭</button>
+          </div>
+        </div>
+      ) : null}
+
+      {markedSeat ? (
+        <div className="overlay" onClick={() => setMarkedSeat(null)} onKeyDown={(event) => {
+          if (event.key === "Escape") setMarkedSeat(null);
+        }}>
+          <div className="sheet-card match-sheet" role="dialog" aria-modal="true" aria-labelledby="mark-title" onClick={(event) => event.stopPropagation()}>
+            <h2 id="mark-title">{markedSeat.seat} 号 · 身份标记</h2>
+            <div className="sheet-actions">
+              {(["trusted", "suspect", "none"] as const).map((mark) => (
+                <button key={mark} className="btn ghost" autoFocus={mark === "trusted"} type="button" onClick={() => {
+                  onChange(setMark(game, markedSeat.id, mark));
+                  setMarkedSeat(null);
+                }}>{markLabels[mark]}</button>
+              ))}
+            </div>
+            <button className="btn ghost" type="button" onClick={() => setMarkedSeat(null)}>关闭</button>
+          </div>
+        </div>
+      ) : null}
 
       {ghost && dragPlayer && dragView ? <div className="ghost-card" style={{ left: ghost.x, top: ghost.y }} aria-hidden="true">
         <RoleCard faction={dragView.faction} role={dragView.role} seat={dragPlayer.seat} label={dragView.label} />

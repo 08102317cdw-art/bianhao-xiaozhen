@@ -45,6 +45,10 @@ export function createGame(scenario: Scenario): GameState {
   return runNight(blank);
 }
 
+export function inquiryLimit(scenario: Scenario, night: number): number {
+  return scenario.mode === "campaign" && night > 1 ? 3 : scenario.inquiriesPerDay;
+}
+
 function initPlayer(spec: ScenarioPlayer, scenario: Scenario): PlayerState {
   const faction = factionOfRole(spec.role);
   const claim = spec.claim ?? (spec.role === "scrambler" ? "inspector" : spec.role);
@@ -102,7 +106,7 @@ function runNight(state: GameState): GameState {
     spoken,
     deaths: [...state.deaths, ...result.deaths],
     suppressKill: false,
-    inquiriesLeft: state.scenario.inquiriesPerDay,
+    inquiriesLeft: inquiryLimit(state.scenario, night),
     inquiredToday: [],
     pendingNight: false,
     revealText: "",
@@ -143,7 +147,7 @@ export function dismissDawn(state: GameState): GameState {
     ...state,
     modal: null,
     phase: "inquiry",
-    inquiriesLeft: state.scenario.inquiriesPerDay,
+    inquiriesLeft: inquiryLimit(state.scenario, state.nightsResolved),
     inquiredToday: [],
   });
 }

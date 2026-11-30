@@ -129,6 +129,7 @@ h1, h2, h3, h4, p { margin: 0; }
   background: linear-gradient(transparent, #68564985 18%, #66534599 65%, transparent) center / 1px 100% no-repeat;
 }
 .seat {
+  position: relative;
   --card-width: 100%;
   --card-height: clamp(63px, 17vw, 104px);
   --card-icon: clamp(25px, 7vw, 45px);
@@ -153,6 +154,24 @@ h1, h2, h3, h4, p { margin: 0; }
 .seat:focus-visible { outline-offset: -2px; }
 .seat:hover { background: #f0bb7313; }
 .seat .rcard { margin-inline: auto; }
+.seat-mark {
+  position: absolute;
+  z-index: 2;
+  inset: auto 3px 4px auto;
+  min-width: 16px;
+  padding: 0 3px;
+  border: 1px solid #dfd5b7;
+  border-radius: 4px;
+  color: #fff6e8;
+  background: #863d34;
+  font-size: .76rem;
+  font-weight: 900;
+  line-height: 1.22;
+  pointer-events: none;
+}
+.seat-mark[data-mark="trusted"] { background: #315d4d; }
+.flow-tools { display: flex; flex: 0 0 auto; gap: 3px; }
+.flow-tools .btn { min-width: 44px; padding-inline: 4px; font-size: .76rem; }
 
 .center {
   grid-area: 2 / 2;
@@ -194,19 +213,11 @@ h1, h2, h3, h4, p { margin: 0; }
 .flow-heading-icon svg, .phase-seal svg, .sheet-symbol svg { width: 17px; height: 17px; }
 .flow-head h2 { color: var(--text); font-size: .99rem; line-height: 1.3; }
 .flow-head p { margin-top: 2px; color: #b9c8c7; font-size: .77rem; line-height: 1.4; }
-.drop-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  padding: 3px 6px;
-  border: 1px dashed #8a775a;
-  border-radius: 5px;
-  color: var(--phase-accent);
-  font-size: .72rem;
-  line-height: 1.3;
-  white-space: nowrap;
-}
-.drop-label svg { width: 13px; height: 13px; }
+.match-roster { width: 100%; border-collapse: collapse; font-size: .86rem; text-align: center; }
+.match-roster :is(th, td) { padding: 7px 4px; border-bottom: 1px solid #c6b696; }
+.match-roster th:first-child { text-align: start; }
+.match-roster [data-overflow="true"] { color: #8c3d33; }
+.match-roster small { margin-inline-start: 4px; font-size: .72rem; }
 .coach-line {
   max-height: 24%;
   overflow-y: auto;
@@ -398,7 +409,6 @@ h1, h2, h3, h4, p { margin: 0; }
 
 @media (max-width: 350px) {
   .flow-heading-icon, .phase-pips { display: none; }
-  .drop-label { padding-inline: 4px; }
 }
 
 @media (min-width: 600px) {
@@ -410,7 +420,6 @@ h1, h2, h3, h4, p { margin: 0; }
   .flow-head { padding: 13px 18px; }
   .flow-head h2 { font-size: 1.13rem; }
   .flow-head p { font-size: .87rem; }
-  .drop-label { font-size: .84rem; padding: 5px 9px; }
   .flow-scroll { padding: 12px clamp(14px, 3vw, 27px) 22px; }
   .flow-entry, .focus-record, .conflict-log { padding: 12px 13px; }
   .flow-entry[data-selected="true"] { padding-inline-start: 11px; }
