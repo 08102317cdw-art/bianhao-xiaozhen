@@ -1,4 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import type { SeatFace } from "../game/identity.ts";
 import { RoleCard } from "./glyphs.tsx";
 import type { NightNotice } from "./rounds.ts";
 import "./match-opening.css";
@@ -74,10 +75,11 @@ export function CardDeal({ board, seats, onSkip }: {
   );
 }
 
-export function DawnNotice({ board, night, notice, progress, endReason, onConfirm }: {
+export function DawnNotice({ board, night, notice, identity, progress, endReason, onConfirm }: {
   board: RefObject<HTMLDivElement | null>;
   night: number;
   notice: NightNotice | undefined;
+  identity?: SeatFace;
   progress: string;
   endReason: string;
   onConfirm: () => void;
@@ -106,11 +108,12 @@ export function DawnNotice({ board, night, notice, progress, endReason, onConfir
             <div className="death-card-travel">
               <div className="death-card-flip">
                 <div className="death-card-back"><RoleCard faction="unknown" role="unknown" seat={notice.seat} big /></div>
-                <div className="death-card-face"><RoleCard faction="unknown" role="unknown" seat={notice.seat} dead big /></div>
+                <div className="death-card-face"><RoleCard faction={identity?.faction ?? "unknown"} role={identity?.role ?? "unknown"} seat={notice.seat} dead big label={identity?.label} /></div>
               </div>
             </div>
           </div>
           <div className="dawn-notice-paper">
+            {identity?.role && identity.role !== "unknown" ? <p className="death-role">真实身份 · {identity.label}</p> : identity?.role === "unknown" ? <p className="death-role">公开身份已被抹去。</p> : null}
             <p className="death-cause">死因 · {notice.cause}</p>
           </div>
         </> : <p className="dawn-notice-paper">这一夜无人遇害。</p>}

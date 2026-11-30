@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { deckTallies, findConflicts, publicBundles } from "./conflicts.ts";
 import { acknowledgeReveal, createGame, dismissDawn, execute, inquire, inquiryLimit, spare, toJudgement } from "./game.ts";
+import { shownIdentity } from "./identity.ts";
 import { campaign, tutorial } from "./scenarios.ts";
 import { createSkirmish } from "./skirmish.ts";
 import { selectKiller } from "./killer.ts";
@@ -203,6 +204,7 @@ describe("night resolution", () => {
     expect(opened.dawnText).toContain("被抹去");
     expect(opened.dawnText).not.toContain("荣誉镇民");
     expect(opened.players.find((p) => p.id === "s2")?.revealed).toBe(false);
+    expect(shownIdentity(opened.players.find((p) => p.id === "s2")!).role).toBe("unknown");
     let game = dismissDawn(opened);
     game = spare(toJudgement(game));
     expect(game.truth.s1?.[1]?.text).toContain("是荣誉镇民");
@@ -227,6 +229,7 @@ describe("night resolution", () => {
     expect(death?.guardedId).toBe("s2");
     expect(game.truth.s4?.[0]?.text).toContain("3号");
     expect(game.players.find((p) => p.id === "s1")?.revealed).toBe(true);
+    expect(shownIdentity(game.players.find((p) => p.id === "s1")!)).toMatchObject({ role: "bodyguard", label: "保镖" });
   });
 
   it("lets a dying godfather and an alert veteran kill each other", () => {
@@ -244,6 +247,8 @@ describe("night resolution", () => {
     }));
     expect(game.players.find((p) => p.id === "s1")?.alive).toBe(false);
     expect(game.players.find((p) => p.id === "s2")?.alive).toBe(false);
+    expect(shownIdentity(game.players.find((p) => p.id === "s1")!)).toMatchObject({ role: "veteran", label: "幸存者" });
+    expect(shownIdentity(game.players.find((p) => p.id === "s2")!)).toMatchObject({ role: "mafioso", label: "党徒" });
     expect(game.deaths.find((d) => d.playerId === "s2")?.cause).toBe("veteran");
     expect(game.deaths.find((d) => d.playerId === "s1")?.cause).toBe("night-kill");
   });
@@ -369,10 +374,20 @@ describe("night resolution", () => {
 describe("tutorial", () => {
   it("does not disclose private night statements when an unqueried role dies", () => {
     const opened = createGame(tutorial);
+    const nightVictim = opened.players.find((p) => p.id === "s4")!;
+    expect(nightVictim.alive).toBe(false);
+    expect(nightVictim.testimonyNight).toBe(0);
+    expect(shownIdentity(nightVictim)).toEqual({ faction: "town", role: "bystander", label: "荣誉镇民" });
+    expect(shownIdentity({ ...nightVictim, revealed: false })).toEqual({ faction: "town", role: "bystander", label: "荣誉镇民" });
+    expect(shownIdentity(opened.players.find((p) => p.id === "s1")!)).toMatchObject({ role: "unknown", label: "?" });
     expect(opened.deaths[0]?.lastWords).toBeUndefined();
+    expect(opened.dawnText).not.toMatch(/口供|遗言/);
     expect(publicBundles(opened).some((bundle) => bundle.id.startsWith("spoken:") || bundle.id.startsWith("truth:"))).toBe(false);
     const execution = execute(toJudgement(dismissDawn(opened)), "s3");
-    expect(execution.revealText).not.toMatch(/自称|伪装成|第1夜/);
+    const executed = execution.players.find((p) => p.id === "s3")!;
+    expect(executed.testimonyNight).toBe(0);
+    expect(shownIdentity(executed)).toEqual({ faction: "evil", role: "mafioso", label: "党徒" });
+    expect(execution.revealText).not.toMatch(/自称|伪装成|口供|遗言|第1夜/);
     expect(execution.deaths.at(-1)?.lastWords).toBeUndefined();
     expect(publicBundles(execution).some((bundle) => bundle.id.startsWith("truth:"))).toBe(false);
   });
@@ -390,7 +405,9 @@ describe("tutorial", () => {
     game = execute(toJudgement(game), "s3");
     expect(game.status).toBe("won");
     expect(game.players.find((p) => p.id === "s3")?.revealed).toBe(true);
+    expect(shownIdentity(game.players.find((p) => p.id === "s3")!)).toMatchObject({ role: "mafioso", label: "党徒" });
     expect(game.revealText).toContain("党徒");
+    expect(game.revealText).not.toMatch(/口供|遗言|自称|伪装/);
   });
 });
 

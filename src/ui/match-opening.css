@@ -102,6 +102,7 @@
 .dawn-notice-paper p + p { margin-top: 4px; }
 .dawn-notice-paper strong { font-weight: 800; }
 .dawn-evidence, .flow-entry .dawn-evidence { white-space: pre-line; }
+.death-role { font-weight: 800; }
 .death-cause { color: #9a352b; font-weight: 800; }
 .flow-entry p.death-cause { margin-top: 4px; color: #ffb2a5; }
 .dawn-end { text-align: center; color: #f6cebf; }

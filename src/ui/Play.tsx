@@ -1,13 +1,15 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
-import type { SoundCue, TownAudio } from "../audio.ts";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
+import type { TownAudio } from "../audio.ts";
 import { deckTallies, findConflicts, publicBundles } from "../game/conflicts.ts";
+import { effectCue, latestExecutionFaction } from "../game/cues.ts";
 import {
   acknowledgeCoach, acknowledgeReveal, dismissDawn, execute, executeBlock,
   inquire, inquireBlock, setMark, spare, toJudgement,
 } from "../game/game.ts";
-import { factionOfRole, roleName } from "../game/roles.ts";
+import { shownIdentity, type SeatFace } from "../game/identity.ts";
 import { campaign } from "../game/scenarios.ts";
-import type { Faction, GameState, Mark, PlayerState, RoleId } from "../game/types.ts";
+import { formatWinRate, isCleanWin, recordLevelResult, victoryMessage, victoryRemark } from "../game/stats.ts";
+import type { GameState, Mark, PlayerState } from "../game/types.ts";
 import { RoleCard } from "./glyphs.tsx";
 import { NightTransition } from "./NightTransition.tsx";
 import { CaseSketch } from "./SketchArt.tsx";
@@ -39,13 +41,7 @@ function BoardSymbol({ name }: { name: keyof typeof symbolPaths }) {
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={symbolPaths[name]} /></svg>;
 }
 
-function cardView(person: PlayerState, review = false): { faction: Faction | "unknown"; role: RoleId | "unknown"; label: string } {
-  if (person.revealed || review) return { faction: person.faction, role: person.role, label: roleName(person.role) };
-  if (person.testimonyNight > 0) {
-    return { faction: factionOfRole(person.claim), role: person.claim, label: roleName(person.claim) };
-  }
-  return { faction: "unknown", role: "unknown", label: "?" };
-}
+const unknownFace: SeatFace = { faction: "unknown", role: "unknown", label: "?" };
 
 export function Play({
   game, audio, soundControl, onChange, onHelp, onExit, onPause, onRestart, onNext, showOpening,
@@ -84,7 +80,11 @@ export function Play({
   const tonight = notices.filter((notice) => notice.night === night);
   const pending = isDawn ? tonight.slice(announced) : [];
   const attack = game.deaths.some((entry) => entry.night === night && entry.cause === "night-kill");
-  const selected = focusPlayer ? cardView(focusPlayer, review) : null;
+  const selected = focusPlayer ? shownIdentity(focusPlayer, review) : null;
+  const levelRecord = useMemo(() => {
+    if (game.modal !== "end" || game.status === "playing") return null;
+    return recordLevelResult(game.scenario.id, game.status === "won", game.matchId);
+  }, [game.modal, game.status, game.matchId, game.scenario.id]);
   const phase = cutscene ? sceneNames[cutscene] : review ? "复盘"
     : isDawn ? tonight.length ? "死亡公布" : "黎明" : phaseNames[game.phase];
   const artIndex = campaign.findIndex((scenario) => scenario.id === game.scenario.id) + 1;
@@ -110,14 +110,20 @@ export function Play({
   }).slice(0, 2) : [];
 
   useEffect(() => {
-    audio.setDucked(!!cutscene || isDawn);
-    const cue: SoundCue | null = cutscene === "deal" ? "file" : cutscene ?? (isDawn ? "dawn" : game.modal === "reveal" || game.modal === "end" ? "seal" : null);
-    const cueKey = `${night}:${cutscene ?? game.modal}`;
+    audio.setDucked(!!cutscene || isDawn || game.modal === "reveal" || game.modal === "end");
+    const cue = effectCue({
+      cutscene,
+      dawn: isDawn,
+      modal: game.modal,
+      status: game.status,
+      executedFaction: latestExecutionFaction(game),
+    });
+    const cueKey = `${night}:${cutscene ?? game.modal}:${cue ?? ""}`;
     if (cue && lastCue.current !== cueKey) {
       lastCue.current = cueKey;
       audio.play(cue);
     }
-  }, [audio, cutscene, game.modal, isDawn, night]);
+  }, [audio, cutscene, game, isDawn, night]);
 
   useEffect(() => {
     if (game.log.length > heardEntries.current && game.log.at(-1)?.kind === "inquiry") audio.play("file");
@@ -174,9 +180,9 @@ export function Play({
   }
 
   function renderSeat(person: PlayerState) {
-    const hidden = cutscene === "deal" || pending.some((notice) => notice.personId === person.id);
-    const view = cardView(hidden ? { ...person, revealed: false } : person, review);
-    const dead = !hidden && !person.alive;
+    const concealDeath = !!cutscene && (cutscene === "deal" || pending.some((notice) => notice.personId === person.id));
+    const view = concealDeath ? unknownFace : shownIdentity(person, review);
+    const dead = !concealDeath && !person.alive;
     const active = focusPlayer?.id === person.id;
     const mark = game.marks[person.id] ?? "none";
     const canDrop = game.phase === "inquiry" ? !inquireBlock(game, person.id)
@@ -188,7 +194,7 @@ export function Play({
         type="button"
         className={active ? "seat on" : "seat"}
         aria-pressed={active}
-        aria-label={`${person.seat}号，${view.role === "unknown" ? "身份未知" : view.label}${dead ? "，已死亡" : ""}${mark !== "none" ? `，标记${markLabels[mark]}` : ""}`}
+        aria-label={`${person.seat}号，${view.role === "unknown" ? "身份未知" : view.label}${dead ? (person.died?.cause === "execution" ? "，已处刑" : "，已死亡") : ""}${mark !== "none" ? `，标记${markLabels[mark]}` : ""}`}
         onClick={(event) => {
           setFocus(person.id);
           if (!canDrag || event.detail === 0 || wasDragged.current) return;
@@ -222,14 +228,20 @@ export function Play({
         onPointerCancel={(event) => clearDrag(event.pointerId)}
         onLostPointerCapture={(event) => clearDrag(event.pointerId)}
       >
-        <RoleCard faction={view.faction} role={view.role} seat={person.seat} dead={dead} label={view.label} />
+        <RoleCard faction={view.faction} role={view.role} seat={person.seat} dead={dead} cross={person.died?.cause === "execution" ? "x" : "slash"} label={view.label} />
         {mark !== "none" && <span aria-hidden="true" className="seat-mark" data-mark={mark}>{mark === "trusted" ? "✓" : "?"}</span>}
       </button>
     );
   }
 
   const dragPlayer = ghost ? game.players.find((person) => person.id === ghost.id) : undefined;
-  const dragView = dragPlayer ? cardView(dragPlayer) : null;
+  const dragView = dragPlayer ? shownIdentity(dragPlayer) : null;
+  const announcedDeath = pending[0] ? game.players.find((person) => person.id === pending[0]?.personId) : undefined;
+  const announcedFace = announcedDeath ? shownIdentity(announcedDeath) : undefined;
+  const execution = [...game.deaths].reverse().find((death) => death.cause === "execution");
+  const executedPlayer = game.players.find((person) => person.id === execution?.playerId);
+  const executedFace = executedPlayer ? shownIdentity(executedPlayer) : null;
+  const cleanWin = game.status === "won" && isCleanWin(game.deaths, game.players);
 
   return (
     <div ref={board} className="match" data-phase={game.phase} data-dealing={cutscene === "deal"}>
@@ -239,7 +251,7 @@ export function Play({
           <span aria-hidden="true" className="match-emblem">
             <CaseSketch motif={artIndex || (game.scenario.id === "tutorial" ? 0 : "free")} />
           </span>
-          <div><h1>{game.scenario.title}</h1><p>{isDawn ? `第 ${night} 夜` : `第 ${game.day + 1} 日`} <span aria-hidden="true">·</span> 存活 {game.players.filter((person) => person.alive).length + pending.length}</p></div>
+          <div><h1>{game.scenario.title}</h1><p>{isDawn ? `第 ${night} 夜` : `第 ${game.day + 1} 日`} <span aria-hidden="true">·</span> 存活 {game.players.filter((person) => person.alive).length + (cutscene ? pending.length : 0)}</p></div>
         </div>
         <button className="btn ghost match-help" type="button" onClick={onHelp}><BoardSymbol name="book" />图鉴</button>
       </header>
@@ -253,6 +265,7 @@ export function Play({
             {canDrag && focusPlayer ? <button className="btn ghost" type="button" onClick={() => setMarkedSeat(focusPlayer)}>标记</button> : null}
           </div> : null}
         </header>
+        {review ? <p className="coach-line">复盘中。座位显示真实身份，夜里死了谁、白天问过什么，都留在记录里。</p> : null}
         {step && game.status === "playing" && !game.modal ? <p className="coach-line">{step.body}</p> : null}
         <div className="flow-scroll" ref={timeline} role="log" aria-label="按昼夜归档的流程记录" aria-relevant="additions" tabIndex={0}>
           {rounds.map((round) => {
@@ -261,10 +274,14 @@ export function Play({
               <h3 className="day-divider"><span><BoardSymbol name={round.period === "night" ? "moon" : "dawn"} />{label}</span></h3>
               {round.period === "night" ? <>
                 {round.peaceful ? <article className="flow-entry" data-kind="dawn"><h4>平安夜</h4><p>这一夜无人遇害。</p></article> : null}
-                {round.notices.map((notice) => <article className="flow-entry" data-kind="dawn" data-selected={notice.personId === focusPlayer?.id} key={notice.personId}>
-                  <h4><BoardSymbol name="moon" />{notice.seat} 号 · 死亡公布</h4>
-                  <p className="death-cause">死因 · {notice.cause}</p>
-                </article>)}
+                {round.notices.map((notice) => {
+                  const person = game.players.find((item) => item.id === notice.personId);
+                  const face = person ? shownIdentity(person, review) : undefined;
+                  return <article className="flow-entry" data-kind="dawn" data-selected={notice.personId === focusPlayer?.id} key={notice.personId}>
+                    <h4><BoardSymbol name="moon" />{notice.seat} 号 · {face && face.role !== "unknown" ? face.label : "死亡公布"}</h4>
+                    <p className="death-cause">死因 · {notice.cause}</p>
+                  </article>;
+                })}
               </> : round.entries.map(({ source, claim, claimText, lines, repeated }, index) => {
                 const seat = game.players.find((person) => person.id === source.playerId)?.seat;
                 return <article className="flow-entry" data-kind={source.kind} data-selected={source.playerId === focusPlayer?.id} key={index}>
@@ -355,32 +372,45 @@ export function Play({
         board={board}
         night={night}
         notice={pending[0]}
+        identity={announcedFace}
         progress={tonight.length > 1 ? `${announced + 1}/${tonight.length}` : ""}
         endReason={pending.length <= 1 ? game.endReason : ""}
         onConfirm={confirmDeath}
       /> : null}
-      {game.modal === "reveal" && focusPlayer && !cutscene ? (
+      {game.modal === "reveal" && executedPlayer && executedFace && !cutscene ? (
         <div className="overlay">
           <div className="sheet-card match-sheet reveal-sheet" role="dialog" aria-modal="true" aria-labelledby="reveal-title">
             <h2 id="reveal-title">身份公示</h2>
-            <RoleCard faction={focusPlayer.revealed ? focusPlayer.faction : "unknown"} role={focusPlayer.revealed ? focusPlayer.role : "unknown"} seat={focusPlayer.seat} dead cross="x" big label={focusPlayer.revealed ? roleName(focusPlayer.role) : "?"} />
-            {game.revealText.split("\n").filter(Boolean).map((line, index) => <p className="bubble" key={index}>{line}</p>)}
+            <RoleCard faction={executedFace.faction} role={executedFace.role} seat={executedPlayer.seat} dead cross="x" big label={executedFace.label} />
+            {game.revealText.split("\n").filter((line) => line.trim() && !/口供|遗言/.test(line)).map((line, index) => <p className="bubble" key={index}>{line}</p>)}
             <button className="btn go" type="button" autoFocus onClick={() => applyNight(acknowledgeReveal(game))}>
               {game.pendingNight ? "进入黑夜" : "查看结局"}
             </button>
           </div>
         </div>
       ) : null}
-      {game.modal === "end" && !cutscene && !review ? (
+      {game.modal === "end" && !cutscene && !review && game.status === "won" && levelRecord ? (
+        <VictoryScreen
+          record={levelRecord}
+          clean={cleanWin}
+          onRestart={onRestart}
+          onReview={() => setReviewing(true)}
+          onExit={onExit}
+        />
+      ) : null}
+      {game.modal === "end" && !cutscene && !review && game.status !== "won" ? (
         <div className="overlay">
           <div className="sheet-card match-sheet end-sheet" role="dialog" aria-modal="true" aria-labelledby="result-title">
-            <p className="sheet-kicker">对局结算</p><h2 id="result-title">{game.status === "won" ? "小镇平安" : "你输了"}</h2>
+            <p className="sheet-kicker">对局结算</p><h2 id="result-title">你输了</h2>
             <p>{game.endReason}</p>
+            {levelRecord ? <p className="loss-record">本关对局 {levelRecord.games} · 胜率 {formatWinRate(levelRecord)} · 连胜 {levelRecord.streak}</p> : null}
             <div className="end-grid">
-              {game.players.map((person) => <article key={person.id}>
-                <RoleCard faction={person.faction} role={person.role} seat={person.seat} dead={!person.alive} label={roleName(person.role)} />
-                {person.testimonyNight > 0 ? <small>{person.claim === person.role ? "自称属实" : `伪装${roleName(person.claim)}`}</small> : null}
-              </article>)}
+              {game.players.map((person) => {
+                const face = shownIdentity(person, true);
+                return <article key={person.id}>
+                  <RoleCard faction={face.faction} role={face.role} seat={person.seat} dead={!person.alive} cross={person.died?.cause === "execution" ? "x" : "slash"} label={face.label} />
+                </article>;
+              })}
             </div>
             <div className="sheet-actions">
               <button className="btn ghost" type="button" onClick={() => setReviewing(true)}>复盘</button>
@@ -391,6 +421,49 @@ export function Play({
           </div>
         </div>
       ) : null}
+    </div>
+  );
+}
+
+function VictoryScreen({ record, clean, onRestart, onReview, onExit }: {
+  record: { games: number; wins: number; streak: number };
+  clean: boolean;
+  onRestart: () => void;
+  onReview: () => void;
+  onExit: () => void;
+}) {
+  const sparks = [
+    { x: "12%", dx: "-36px", dy: "-70px", delay: "0ms", color: "#f0c14a" },
+    { x: "24%", dx: "-12px", dy: "-92px", delay: "80ms", color: "#fff4d2" },
+    { x: "38%", dx: "8px", dy: "-78px", delay: "40ms", color: "#e8877e" },
+    { x: "52%", dx: "-6px", dy: "-100px", delay: "120ms", color: "#f0c14a" },
+    { x: "66%", dx: "18px", dy: "-84px", delay: "20ms", color: "#fff4d2" },
+    { x: "78%", dx: "28px", dy: "-68px", delay: "100ms", color: "#e7bb7d" },
+    { x: "88%", dx: "40px", dy: "-88px", delay: "60ms", color: "#f0c14a" },
+  ];
+  return (
+    <div className="victory-screen" role="dialog" aria-modal="true" aria-labelledby="victory-title">
+      <div className="victory-sparks" aria-hidden="true">
+        {sparks.map((spark) => <i key={spark.x} style={{ "--x": spark.x, "--dx": spark.dx, "--dy": spark.dy, "--delay": spark.delay, "--spark": spark.color } as CSSProperties} />)}
+      </div>
+      <div className="victory-column">
+        <div className="victory-banner">
+          <h2 id="victory-title" tabIndex={-1}>找出黑手党</h2>
+        </div>
+        <p className="victory-line">{victoryMessage(clean)}</p>
+        <dl className="victory-stats">
+          <div><dt>本关胜率</dt><dd>{formatWinRate(record)}</dd></div>
+          <div><dt>对局数</dt><dd>{record.games}</dd></div>
+          <div><dt>胜利数</dt><dd>{record.wins}场</dd></div>
+          <div><dt>连胜次数</dt><dd>{record.streak}</dd></div>
+        </dl>
+        <button className="btn victory-replay" type="button" onClick={onRestart}>重玩本关</button>
+        <p className="victory-remark">{victoryRemark(record, clean)}</p>
+        <div className="victory-actions">
+          <button className="btn victory-review" type="button" onClick={onReview}>复盘</button>
+          <button className="btn victory-exit" type="button" autoFocus onClick={onExit}>退出</button>
+        </div>
+      </div>
     </div>
   );
 }

@@ -1,5 +1,75 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readSoundPreference, TownAudio, writeSoundPreference } from "./audio.ts";
+import { playSting } from "./stings.ts";
+
+interface FakeOsc {
+  type: OscillatorType;
+  frequency: { setValueAtTime: (value: number, _time: number) => void; exponentialRampToValueAtTime: () => void };
+  connect: () => FakeOsc;
+  start: () => void;
+  stop: () => void;
+  onended: (() => void) | null;
+}
+
+function audioGraph() {
+  const freqs: number[] = [];
+  const starts: string[] = [];
+  class FakeContext {
+    state = "running";
+    currentTime = 0;
+    sampleRate = 8000;
+    destination = {};
+    resumed = 0;
+
+    createGain() {
+      return {
+        gain: {
+          value: 0,
+          setValueAtTime: () => {},
+          exponentialRampToValueAtTime: () => {},
+          cancelScheduledValues: () => {},
+          linearRampToValueAtTime: () => {},
+        },
+        connect: () => {},
+      };
+    }
+
+    createOscillator(): FakeOsc {
+      const osc: FakeOsc = {
+        type: "sine",
+        frequency: { setValueAtTime: (value: number) => { freqs.push(value); }, exponentialRampToValueAtTime: () => {} },
+        connect: () => osc,
+        start: () => { starts.push("osc"); },
+        stop: () => {},
+        onended: null,
+      };
+      return osc;
+    }
+
+    createBuffer() {
+      return { getChannelData: () => new Float32Array(8) };
+    }
+
+    createBufferSource() {
+      return { buffer: null, connect: () => {}, start: () => { starts.push("noise"); }, onended: null };
+    }
+
+    createBiquadFilter() {
+      return { type: "", frequency: { value: 0 }, connect: () => {} };
+    }
+
+    createStereoPanner() {
+      return { pan: { value: 0 }, connect: () => {} };
+    }
+
+    resume() {
+      this.resumed += 1;
+      this.state = "running";
+      return Promise.resolve();
+    }
+  }
+  return { FakeContext, freqs, starts };
+}
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -50,5 +120,43 @@ describe("sound levels", () => {
     expect(gains.map((gain) => gain.value)).toEqual([.08, 0]);
     mixer.setDucked(false);
     expect(gains.map((gain) => gain.value)).toEqual([.21, 0]);
+  });
+
+  it("synthesizes a correct hit and a different celebration without a sound file", async () => {
+    const correct = audioGraph();
+    playSting("correct", new correct.FakeContext() as unknown as AudioContext, {} as AudioNode);
+    const celebrate = audioGraph();
+    playSting("celebrate", new celebrate.FakeContext() as unknown as AudioContext, {} as AudioNode);
+    const miss = audioGraph();
+    playSting("miss", new miss.FakeContext() as unknown as AudioContext, {} as AudioNode);
+    expect(correct.starts).toContain("noise");
+    expect(celebrate.starts).not.toContain("noise");
+    expect(correct.freqs).not.toEqual(celebrate.freqs);
+    expect(miss.freqs).not.toEqual(correct.freqs);
+    expect(correct.freqs).toContain(1046.5);
+    expect(celebrate.freqs).toContain(261.63);
+
+    const graph = audioGraph();
+    class Suspended extends graph.FakeContext {
+      override state = "suspended";
+      override resume() {
+        this.resumed += 1;
+        return Promise.resolve().then(() => { this.state = "running"; });
+      }
+    }
+    vi.stubGlobal("window", { AudioContext: Suspended });
+    vi.stubGlobal("AudioContext", Suspended);
+    vi.stubGlobal("document", { hidden: false });
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("synth cues do not download audio")));
+    const mixer = new TownAudio({ music: 0, effects: 100 });
+    mixer.play("correct");
+    expect(graph.starts).toEqual([]);
+    for (let step = 0; step < 6; step++) await Promise.resolve();
+    expect(graph.freqs).toContain(1046.5);
+    expect(graph.starts).toContain("noise");
+    const quiet = new TownAudio({ music: 100, effects: 0 });
+    const before = graph.starts.length;
+    quiet.play("celebrate");
+    expect(graph.starts.length).toBe(before);
   });
 });
