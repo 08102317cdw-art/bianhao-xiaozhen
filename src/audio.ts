@@ -1,10 +1,12 @@
 import { renderTownScore, type SoundScene } from "./score.ts";
 
 export type SoundCue = "file" | "night" | "attack" | "dawn" | "seal";
+export type AudioVolumes = { music: number; effects: number };
 
 const preferenceKey = "bianhao-xiaozhen:audio";
 const musicLevel = 0.42;
 const quietMusicLevel = 0.16;
+const effectsLevel = 0.46;
 const effectLevels: Record<SoundCue, number> = { file: 0.9, night: 0.8, attack: 0.62, dawn: 0.78, seal: 0.58 };
 const effects: Record<SoundCue, string> = {
   file: new URL("./assets/audio/file-card.mp3", import.meta.url).href,
@@ -14,17 +16,27 @@ const effects: Record<SoundCue, string> = {
   seal: new URL("./assets/audio/case-seal.mp3", import.meta.url).href,
 };
 
-export function readSoundPreference() {
-  try {
-    return localStorage.getItem(preferenceKey) !== "off";
-  } catch {
-    return true;
-  }
+function volume(value: unknown) {
+  return typeof value === "number" && Number.isFinite(value) ? Math.max(0, Math.min(100, Math.round(value))) : 100;
 }
 
-export function writeSoundPreference(enabled: boolean) {
+export function readSoundPreference(): AudioVolumes {
   try {
-    localStorage.setItem(preferenceKey, enabled ? "on" : "off");
+    const stored = localStorage.getItem(preferenceKey);
+    if (stored === "off") return { music: 0, effects: 0 };
+    if (stored && stored !== "on") {
+      const values = JSON.parse(stored) as Partial<AudioVolumes> | null;
+      return { music: volume(values?.music), effects: volume(values?.effects) };
+    }
+  } catch {
+    // Use the original mix when the saved setting is unreadable.
+  }
+  return { music: 100, effects: 100 };
+}
+
+export function writeSoundPreference(volumes: AudioVolumes) {
+  try {
+    localStorage.setItem(preferenceKey, JSON.stringify(volumes));
   } catch {
     // Keep the setting for this session if storage is unavailable.
   }
@@ -58,26 +70,25 @@ function ramp(gain: GainNode, value: number, now: number, seconds: number) {
 
 export class TownAudio {
   #context: AudioContext | null = null;
-  #master: GainNode | null = null;
   #music: GainNode | null = null;
   #effects: GainNode | null = null;
   #buffers = new Map<string, Promise<AudioBuffer>>();
   #scores = new Map<SoundScene, Promise<AudioBuffer>>();
   #loops = new Map<SoundScene, AudioBuffer>();
   #scene: SoundScene = "town";
-  #enabled = true;
+  #volumes: AudioVolumes;
   #ducked = false;
   #loadedEffects = false;
   #active: MusicTrack | null = null;
   #loadingScene: SoundScene | null = null;
   #request = 0;
 
-  constructor(enabled: boolean) {
-    this.#enabled = enabled;
+  constructor(volumes: AudioVolumes) {
+    this.#volumes = volumes;
   }
 
   activate() {
-    if (!this.#enabled || document.hidden || !window.AudioContext) return;
+    if ((!this.#volumes.music && !this.#volumes.effects) || document.hidden || !window.AudioContext) return;
     try {
       const context = this.#context ?? this.#openContext();
       if (context.state !== "running") {
@@ -90,12 +101,17 @@ export class TownAudio {
     }
   }
 
-  setEnabled(enabled: boolean) {
-    this.#enabled = enabled;
-    if (this.#context && this.#master) {
-      ramp(this.#master, enabled ? 1 : 0, this.#context.currentTime, 0.16);
+  setVolumes(volumes: AudioVolumes) {
+    const previous = this.#volumes;
+    this.#volumes = volumes;
+    const context = this.#context;
+    if (context && this.#music && volumes.music !== previous.music) {
+      ramp(this.#music, this.#musicVolume(), context.currentTime, 0.08);
     }
-    if (enabled) this.activate();
+    if (context && this.#effects && volumes.effects !== previous.effects) {
+      ramp(this.#effects, effectsLevel * volumes.effects / 100, context.currentTime, 0.08);
+    }
+    if ((!previous.music && volumes.music) || (!previous.effects && volumes.effects)) this.activate();
   }
 
   setScene(scene: SoundScene) {
@@ -108,9 +124,10 @@ export class TownAudio {
   }
 
   setDucked(ducked: boolean) {
+    if (ducked === this.#ducked) return;
     this.#ducked = ducked;
     if (this.#context && this.#music) {
-      ramp(this.#music, ducked ? quietMusicLevel : musicLevel, this.#context.currentTime, 0.3);
+      ramp(this.#music, this.#musicVolume(), this.#context.currentTime, 0.3);
     }
   }
 
@@ -128,10 +145,10 @@ export class TownAudio {
   play(cue: SoundCue) {
     const context = this.#context;
     const output = this.#effects;
-    if (!context || !output || !this.#enabled || document.hidden) return;
+    if (!context || !output || !this.#volumes.effects || document.hidden) return;
     const started = performance.now();
     void this.#buffer(effects[cue], context).then((buffer) => {
-      if (this.#context !== context || context.state !== "running" || !this.#enabled || document.hidden || performance.now() - started > 1000) return;
+      if (this.#context !== context || context.state !== "running" || !this.#volumes.effects || document.hidden || performance.now() - started > 1000) return;
       const source = context.createBufferSource();
       const level = context.createGain();
       source.buffer = buffer;
@@ -146,6 +163,8 @@ export class TownAudio {
     this.#request++;
     if (this.#context) void this.#context.close().catch(() => {});
     this.#context = null;
+    this.#music = null;
+    this.#effects = null;
     this.#active = null;
     this.#loadingScene = null;
     this.#loadedEffects = false;
@@ -157,26 +176,27 @@ export class TownAudio {
   #openContext() {
     const context = new AudioContext();
     this.#context = context;
-    this.#master = context.createGain();
     this.#music = context.createGain();
     this.#effects = context.createGain();
-    this.#master.gain.value = this.#enabled ? 1 : 0;
-    this.#music.gain.value = this.#ducked ? quietMusicLevel : musicLevel;
-    this.#effects.gain.value = 0.46;
-    this.#music.connect(this.#master);
-    this.#effects.connect(this.#master);
-    this.#master.connect(context.destination);
+    this.#music.gain.value = this.#musicVolume();
+    this.#effects.gain.value = effectsLevel * this.#volumes.effects / 100;
+    this.#music.connect(context.destination);
+    this.#effects.connect(context.destination);
     return context;
   }
 
   #begin() {
     const context = this.#context;
-    if (!context || !this.#enabled || document.hidden) return;
-    if (!this.#loadedEffects) {
+    if (!context || document.hidden) return;
+    if (!this.#loadedEffects && this.#volumes.effects) {
       this.#loadedEffects = true;
       for (const url of Object.values(effects)) void this.#buffer(url, context).catch(() => {});
     }
     this.#syncMusic();
+  }
+
+  #musicVolume() {
+    return (this.#ducked ? quietMusicLevel : musicLevel) * this.#volumes.music / 100;
   }
 
   #buffer(url: string, context: AudioContext) {
@@ -197,7 +217,7 @@ export class TownAudio {
     const context = this.#context;
     const output = this.#music;
     const scene = this.#scene;
-    if (!context || !output || !window.OfflineAudioContext || context.state !== "running" || !this.#enabled || document.hidden || this.#active?.scene === scene || this.#loadingScene === scene) return;
+    if (!context || !output || !window.OfflineAudioContext || context.state !== "running" || !this.#volumes.music || document.hidden || this.#active?.scene === scene || this.#loadingScene === scene) return;
     const request = ++this.#request;
     this.#loadingScene = scene;
     let score = this.#scores.get(scene);
@@ -209,7 +229,7 @@ export class TownAudio {
       });
     }
     void score.then((original) => {
-      if (request !== this.#request || this.#context !== context || !this.#enabled || document.hidden) return;
+      if (request !== this.#request || this.#context !== context || !this.#volumes.music || document.hidden) return;
       const buffer = this.#loops.get(scene) ?? softenedLoop(context, original);
       this.#loops.set(scene, buffer);
       const source = context.createBufferSource();

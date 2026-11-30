@@ -48,23 +48,23 @@ h1, h2, h3, h4, p { margin: 0; }
 .btn.ghost:hover:not(:disabled) { background: #2b4049; border-color: #69848b; }
 .btn.danger { color: #301d1c; background: #ed9a8e; border-color: #f1a99e; }
 .btn.danger:hover:not(:disabled) { background: #ffb5a8; }
-.audio-toggle {
+.audio-button {
   display: inline-grid;
   place-items: center;
-  width: 40px;
-  min-height: 40px;
-  flex: 0 0 40px;
+  width: 44px;
+  min-height: 44px;
+  flex: 0 0 44px;
   padding: 0;
   color: #b3c0bf;
   background: #1b2b31;
   border: 1px solid #405452;
   border-radius: 8px;
 }
-.audio-toggle[aria-pressed="true"] { color: #f2d09b; }
-.audio-toggle:hover { background: #2a3d40; }
-.audio-toggle svg { width: 19px; height: 19px; }
-.shell-tabs .audio-toggle { padding-inline: 0; }
-.shell-tabs .audio-toggle[aria-pressed="true"] { border-color: #5e604d; background: #1b2b31; }
+.audio-button[data-audible="true"] { color: #f2d09b; }
+.audio-button:hover { background: #2a3d40; }
+.audio-button svg { width: 19px; height: 19px; }
+.shell-tabs .audio-button { padding-inline: 0; border-color: #405452; background: #1b2b31; }
+.shell-tabs .audio-button[data-audible="true"] { color: #f2d09b; border-color: #5e604d; }
 .sheet-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 13px; }
 .sheet-actions > .btn { flex: 1 1 auto; }
 

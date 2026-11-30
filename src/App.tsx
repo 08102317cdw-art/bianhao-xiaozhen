@@ -9,11 +9,12 @@ import { loadSave, writeSave, type SaveData } from "./game/storage.ts";
 import type { Faction, GameState, RoleId, Scenario } from "./game/types.ts";
 import { Play } from "./ui/Play.tsx";
 import { RoleCard, RoleGlyph } from "./ui/glyphs.tsx";
-import { AudioToggle } from "./ui/AudioToggle.tsx";
-import { readSoundPreference, TownAudio, writeSoundPreference } from "./audio.ts";
+import { AudioButton, AudioSettings } from "./ui/AudioSettings.tsx";
+import { readSoundPreference, TownAudio, writeSoundPreference, type AudioVolumes } from "./audio.ts";
 import { CaseSketch } from "./ui/SketchArt.tsx";
 import { CustomCase } from "./ui/CustomCase.tsx";
 import { CampaignMap } from "./ui/CampaignMap.tsx";
+import { UpdateNotices } from "./ui/UpdateNotices.tsx";
 import "./ui/shell.css";
 
 const factions: Faction[] = ["town", "neutral", "evil"];
@@ -33,8 +34,9 @@ export default function App() {
   const [codexRole, setCodexRole] = useState<RoleId | null>(null);
   const [ruleId, setRuleId] = useState<string | null>(null);
   const [playKey, setPlayKey] = useState(0);
-  const [soundEnabled, setSoundEnabled] = useState(readSoundPreference);
-  const [audio] = useState(() => new TownAudio(soundEnabled));
+  const [volumes, setVolumes] = useState(readSoundPreference);
+  const [utility, setUtility] = useState<"audio" | "updates" | null>(null);
+  const [audio] = useState(() => new TownAudio(volumes));
 
   useEffect(() => {
     writeSave(save);
@@ -56,14 +58,13 @@ export default function App() {
     audio.setScene(route.name === "game" ? "match" : "town");
   }, [audio, route.name]);
 
-  function toggleSound() {
-    const enabled = !soundEnabled;
-    audio.setEnabled(enabled);
-    writeSoundPreference(enabled);
-    setSoundEnabled(enabled);
+  function changeVolumes(next: AudioVolumes) {
+    audio.setVolumes(next);
+    writeSoundPreference(next);
+    setVolumes(next);
   }
 
-  const soundControl = <AudioToggle enabled={soundEnabled} onToggle={toggleSound} />;
+  const soundControl = <AudioButton audible={volumes.music > 0 || volumes.effects > 0} onOpen={() => setUtility("audio")} />;
 
   function remember(game: GameState, firstNight = false) {
     setSave((current) => ({
@@ -143,7 +144,7 @@ export default function App() {
           <ShellNav tab={tab} onTab={(next) => {
             if (next === "map" && tab === "map") selectChapter(null);
             setTab(next);
-          }} onResume={continueMatch ? resume : undefined} soundControl={soundControl} />
+          }} onUpdates={() => setUtility("updates")} soundControl={soundControl} />
           {tab === "map" ? (
             <CampaignMap
               key={chapterId ?? "index"}
@@ -156,7 +157,7 @@ export default function App() {
               onCustom={openCustomCase}
             />
           ) : (
-            <CodexScreen onOpenRole={setCodexRole} onOpenRule={setRuleId} />
+            <CodexScreen onOpenRole={setCodexRole} onOpenRule={setRuleId} onResume={continueMatch ? resume : undefined} />
           )}
         </>
       )}
@@ -209,11 +210,26 @@ export default function App() {
           </ul>
         </ShellSheet>
       ) : null}
+      {utility ? (
+        <ShellSheet
+          key={utility}
+          title={utility === "audio" ? "声音设置" : "更新公告"}
+          onDismiss={() => setUtility(null)}
+          actions={<button className="btn go" type="button" onClick={() => setUtility(null)}>完成</button>}
+        >
+          {utility === "audio" ? <AudioSettings volumes={volumes} onChange={changeVolumes} /> : <UpdateNotices />}
+        </ShellSheet>
+      ) : null}
     </div>
   );
 }
 
-function ShellNav({ tab, onTab, onResume, soundControl }: { tab: Tab; onTab: (tab: Tab) => void; onResume?: () => void; soundControl: ReactNode }) {
+function ShellNav({ tab, onTab, onUpdates, soundControl }: {
+  tab: Tab;
+  onTab: (tab: Tab) => void;
+  onUpdates: () => void;
+  soundControl: ReactNode;
+}) {
   return (
     <header className="shell-nav">
       <div className="shell-width shell-nav-inner">
@@ -224,7 +240,7 @@ function ShellNav({ tab, onTab, onResume, soundControl }: { tab: Tab; onTab: (ta
         <nav className="shell-tabs" aria-label="主导航">
           <button type="button" aria-pressed={tab === "map"} onClick={() => onTab("map")}>关卡</button>
           <button type="button" aria-pressed={tab === "codex"} onClick={() => onTab("codex")}>图鉴</button>
-          {tab === "codex" && onResume ? <button type="button" onClick={onResume}>继续本局</button> : null}
+          <button type="button" aria-haspopup="dialog" onClick={onUpdates}>公告</button>
           {soundControl}
         </nav>
       </div>
@@ -246,12 +262,17 @@ function afterWin(
   return { label: "下一关", run: () => start(next) };
 }
 
-function CodexScreen({ onOpenRole, onOpenRule }: { onOpenRole: (id: RoleId) => void; onOpenRule: (title: string) => void }) {
+function CodexScreen({ onOpenRole, onOpenRule, onResume }: {
+  onOpenRole: (id: RoleId) => void;
+  onOpenRule: (title: string) => void;
+  onResume?: () => void;
+}) {
   return (
     <main className="shell-width shell-main codex-view">
       <header className="codex-intro">
         <h1>图鉴</h1>
         <p>查询镇规、职业技能与可能的伪装。</p>
+        {onResume ? <button className="btn ghost" type="button" onClick={onResume}>继续本局</button> : null}
       </header>
       <section className="codex-section" aria-labelledby="codex-rules-title">
         <h2 id="codex-rules-title">镇规</h2>
