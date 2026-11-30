@@ -1,0 +1,124 @@
+.match[data-dealing="true"] .seat .rcard { visibility: hidden; }
+
+.deal-scene {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  color: var(--text);
+  background: transparent;
+}
+
+.deal-scene::backdrop { background: #0a1516ba; }
+.deal-title {
+  position: absolute;
+  top: calc(26% + env(safe-area-inset-top));
+  width: 100%;
+  text-align: center;
+  letter-spacing: .13em;
+  font-size: clamp(1.25rem, 6vw, 2.15rem);
+}
+.deal-skip {
+  position: absolute;
+  left: 50%;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.deal-cards { position: absolute; inset: 0; pointer-events: none; }
+.deal-card {
+  --card-icon: clamp(30px, 9vw, 53px);
+  position: absolute;
+  left: 50%;
+  top: 48%;
+  opacity: 0;
+  transform: translate(-50%, -50%);
+  animation: deal-seats 1500ms var(--deal-delay) both;
+}
+.deal-card .rcard-seat { visibility: hidden; animation: deal-label 1500ms var(--deal-delay) step-end both; }
+
+@keyframes deal-seats {
+  0% { opacity: 0; transform: translate(calc(-50% + var(--deal-spread)), calc(-60% + var(--deal-lift))) rotate(var(--deal-angle)) scale(.82); }
+  17% { opacity: 1; transform: translate(calc(-50% + var(--deal-spread)), calc(-60% + var(--deal-lift))) rotate(var(--deal-angle)) scale(1.05); }
+  37% { transform: translate(calc(-50% - var(--deal-swerve)), -45%) rotate(calc(var(--deal-angle) * -1)); }
+  56% { left: 50%; top: 48%; transform: translate(-50%, -50%) rotate(var(--deal-angle)) scale(.94); }
+  92%, 100% { left: var(--deal-x); top: var(--deal-y); opacity: 1; transform: translate(-50%, -50%); }
+}
+
+@keyframes deal-label { 78%, 100% { visibility: visible; } }
+
+.dawn-notice {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  max-width: none;
+  max-height: none;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: max(12px, env(safe-area-inset-top)) max(13px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(13px, env(safe-area-inset-left));
+  border: 0;
+  color: var(--text);
+  background: transparent;
+}
+.dawn-notice[open] { display: grid; place-items: center; }
+.dawn-notice::backdrop { background: #210f13d9; }
+.dawn-notice-body { display: grid; width: min(100%, 420px); justify-items: center; gap: 12px; }
+.dawn-notice header { text-align: center; }
+.dawn-notice header p { color: #f3c799; font-size: .85rem; letter-spacing: .12em; }
+.dawn-notice h2 { margin-top: 3px; font-size: clamp(1.4rem, 6vw, 2rem); }
+.death-card-anchor {
+  --big-card-width: clamp(105px, 38vw, 150px);
+  --big-card-height: clamp(118px, 41vw, 168px);
+  --big-card-icon: clamp(55px, 20vw, 78px);
+  --big-card-title-size: 16px;
+  --big-card-pad: 7px 6px;
+  width: var(--big-card-width);
+  height: var(--big-card-height);
+  perspective: 700px;
+}
+.death-card-travel { animation: death-card-arrive 620ms cubic-bezier(.19, .68, .26, 1) both; }
+.death-card-flip { display: grid; transform-style: preserve-3d; animation: death-card-flip 685ms ease-in-out both; }
+.death-card-back, .death-card-face { grid-area: 1 / 1; backface-visibility: hidden; }
+.death-card-face { transform: rotateY(180deg); }
+.dawn-notice-paper {
+  width: 100%;
+  padding: 12px 14px;
+  color: var(--sketch-ink);
+  background: var(--sketch-paper);
+  border: 1px solid #bda689;
+  border-radius: 6px 11px 8px 8px;
+  text-align: start;
+  line-height: 1.52;
+  overflow-wrap: anywhere;
+}
+.dawn-notice-paper p + p { margin-top: 4px; }
+.dawn-notice-paper strong { font-weight: 800; }
+.dawn-evidence, .flow-entry .dawn-evidence { white-space: pre-line; }
+.death-cause { color: #9a352b; font-weight: 800; }
+.flow-entry p.death-cause { margin-top: 4px; color: #ffb2a5; }
+.dawn-end { text-align: center; color: #f6cebf; }
+.dawn-confirm { min-width: 120px; }
+
+@keyframes death-card-arrive {
+  from { opacity: .35; transform: translate(var(--death-x, 0), var(--death-y, 10px)) scale(var(--death-scale, .56)); }
+  to { opacity: 1; transform: translate(0, 0) scale(1); }
+}
+@keyframes death-card-flip {
+  0%, 15% { transform: rotateY(0); }
+  100% { transform: rotateY(180deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .deal-card, .deal-card .rcard-seat, .death-card-travel, .death-card-flip { animation: none; }
+  .deal-card { left: var(--deal-x); top: var(--deal-y); opacity: 1; }
+  .deal-card .rcard-seat { visibility: visible; }
+  .death-card-flip { transform: rotateY(180deg); }
+}

@@ -8,6 +8,46 @@ const TOWN: RoleId[] = ["watcher", "doctor", "inspector", "tracker", "sheriff", 
 const NEUTRAL: RoleId[] = ["veteran", "bounty", "scrambler", "scapegoat"];
 const EXTRA_EVIL: RoleId[] = ["mafioso", "janitor", "consigliere", "consort", "disguiser"];
 
+export interface CustomCaseDraft {
+  title: string;
+  seed: string;
+  inquiries: number;
+  roles: RoleId[];
+}
+
+export const customCaseLimits = { min: 4, max: 12 } as const;
+
+export function defaultCustomCase(seed = 1024): CustomCaseDraft {
+  const scenario = createSkirmish(seed);
+  return { title: "", seed: String(scenario.seed), inquiries: scenario.inquiriesPerDay, roles: scenario.players.map((p) => p.role) };
+}
+
+export function customCaseError(draft: CustomCaseDraft): string {
+  const { roles, inquiries, seed } = draft;
+  if (roles.length < customCaseLimits.min || roles.length > customCaseLimits.max) return "名册需要 4 至 12 名角色。";
+  const evil = roles.filter((role) => factionOfRole(role) === "evil").length;
+  if (!evil) return "至少加入一名黑手党角色。";
+  if (!roles.some((role) => factionOfRole(role) === "town")) return "至少加入一名城镇角色。";
+  if (evil * 2 >= roles.length) return "黑手党人数须少于其余角色总数。";
+  if (!/^\d{1,9}$/.test(seed)) return "请输入 1 至 9 位数字作为种子。";
+  if (!Number.isInteger(inquiries) || inquiries < 1 || inquiries > roles.length) return "请选择有效的每日问询次数。";
+  return "";
+}
+
+export function createCustomCase(draft: CustomCaseDraft): Scenario {
+  const error = customCaseError(draft);
+  if (error) throw new RangeError(error);
+  const seed = Number(draft.seed);
+  const roles = shuffle(mulberry32(seed), draft.roles);
+  return buildCase({
+    id: `custom-${seed}-${draft.inquiries}-${draft.roles.join("-")}`,
+    seed,
+    title: draft.title.trim() || "自制案件",
+    roles,
+    inquiries: draft.inquiries,
+  });
+}
+
 export function createSkirmish(seed: number): Scenario {
   for (let i = 0; i < 40; i++) {
     const scenario = buildSkirmish((seed + i * 97) >>> 0);
@@ -32,7 +72,17 @@ function buildSkirmish(seed: number): Scenario {
     const pool = rng() < 0.75 ? TOWN : NEUTRAL;
     roles.push(pick(rng, pool));
   }
-  const names = shuffle(rng, NAMES).slice(0, size);
+  return buildCase({ id: `skirmish-${seed}`, seed, title: "自制案件", roles, inquiries: size <= 6 ? 3 : 4 }, rng);
+}
+
+function buildCase({ id, seed, title, roles, inquiries }: {
+  id: string;
+  seed: number;
+  title: string;
+  roles: RoleId[];
+  inquiries: number;
+}, rng = mulberry32(seed)): Scenario {
+  const names = shuffle(rng, NAMES).slice(0, roles.length);
   const townRoles = roles.filter((r) => factionOfRole(r) === "town");
   const players: ScenarioPlayer[] = roles.map((role, index) => {
     const player: ScenarioPlayer = {
@@ -44,13 +94,12 @@ function buildSkirmish(seed: number): Scenario {
     if (factionOfRole(role) === "evil") player.claim = pick(rng, townRoles.length ? townRoles : ["bystander"]);
     return player;
   });
-  const inquiries = size <= 5 ? 3 : size === 6 ? 3 : 4;
   return {
-    id: `skirmish-${seed}`,
+    id,
     mode: "skirmish",
-    title: "自由夜巡",
-    subtitle: `种子 ${seed}`,
-    briefing: `这一局按镇规自行行动，没有案情特批。夜帮咬座次最前的存活良民；净尸人处理同一个目标；绊脚人缠座次最前的、夜里会出门的良民；良民按座次轮询选择目标。\n\n种子 ${seed}。同一枚种子的名册与行动完全相同。自由夜巡不保证唯一解，处决会公开真实身份。问询每晚有限。夜帮人数不少于其余活人时，你输掉。`,
+    title,
+    subtitle: `种子 ${seed} · 每日问询 ${inquiries} 次`,
+    briefing: "角色按各自技能行动。你可以比对口供，处刑一人并核实其身份。黑手党人数追平其他阵营且你没有处刑机会时，本局失败。",
     inquiriesPerDay: inquiries,
     seed,
     players,

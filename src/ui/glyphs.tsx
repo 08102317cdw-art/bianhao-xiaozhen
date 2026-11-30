@@ -119,11 +119,9 @@ const GLYPHS: Record<RoleId | "unknown", ReactNode> = {
     <path className="ink-mark" d="M17 29c3-2 7-2 10 1m10 0c3-3 7-3 10-1" />
   </>,
   unknown: <>
-    <circle className="ink-wash" cx="32" cy="24" r="8" />
-    <path className="ink-wash" d="M18 46a14 14 0 0 1 28 0z" />
-    <circle cx="32" cy="24" r="8" />
-    <path d="M18 46a14 14 0 0 1 28 0" />
-    <path className="ink-mark" d="M10 30v4m-2-2h4m42-2v4m-2-2h4" />
+    <path fill="currentColor" d="M13 31q-1-12 8-18 6-4 13 0 8 5 8 16l-5 5-3 5q11 3 14 14-17 7-39-1 2-10 13-13l-4-5z" />
+    <path className="suspect-pencil" d="M15 30q1-11 9-16 6-2 12 3M16 49q2-4 6-6" />
+    <path className="ink-mark" strokeWidth="4" d="M45 19c3-8 15-7 15 1 0 6-8 6-8 12m0 7h.1" />
   </>,
 };
 

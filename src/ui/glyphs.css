@@ -75,16 +75,17 @@
   --tile-emblem: #9c433b26;
 }
 .rcard.unknown {
-  --tile-paper: #293b3b;
-  --tile-edge: #60736c;
-  --tile-ink: #e7dbbf;
-  --tile-stamp: #dac9a4;
-  --tile-fiber: #e5cd9210;
-  --tile-frame: #bca97974;
-  --tile-emblem: #879b8c29;
-  --glyph-light-accent: #dfbb80;
+  --tile-paper: #c9c9b6;
+  --tile-edge: #8f9582;
+  --tile-ink: #273634;
+  --tile-stamp: #8a483b;
+  --tile-frame: #545e4d76;
+  --tile-emblem: #45534b22;
+  --glyph-light-ink: #263431;
+  --glyph-light-accent: #884234;
   grid-template-rows: 0 minmax(0, 1fr) auto;
 }
+.suspect-pencil { stroke: #e1dac6; stroke-width: 1.4; opacity: .57; }
 
 .rcard-title, .rcard-seat {
   position: relative;

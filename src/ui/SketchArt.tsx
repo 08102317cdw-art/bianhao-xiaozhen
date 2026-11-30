@@ -88,9 +88,10 @@ const transitionMotifs = {
     <path className="ink-mark" d="m36 59 9-11 13 4 14-10 14 1m-6-6 7 6-8 5" />
   </>,
   night: <>
-    <path className="ink-wash" d="m74 31 23 43-62 3 27-46z" />
-    <path d="M45 72V30q0-10 12-10l21 1m-21 0 26 1-4 10-23-1m-25 44 50-2m-51 7 65-2M28 64V49l17-1m-11 8h2" />
-    <path className="ink-mark ink-animated" pathLength="1" d="m60 38-6 12m14-12-1 14m10-14 5 10m5-11 8 8" />
+    <path className="ink-wash ink-moon" d="M69 10c-10 9-11 24 0 33 5 4 12 5 18 2-5 10-17 16-29 12-12-4-19-16-15-28 3-11 13-18 26-19z" />
+    <path className="ink-moon" d="M69 10c-10 9-11 24 0 33 5 4 12 5 18 2-5 10-17 16-29 12-12-4-19-16-15-28 3-11 13-18 26-19z" />
+    <path d="m21 78 84-2m-83 1V64l17-2v15m0-7 17-1v8m31-1V63l14 2v11M28 67v4m6-4v3m65-1v3" />
+    <path className="ink-mark ink-animated" d="m93 15 .3 9m-5-4 10-.2M29 32v7m-4-4 8 .2m48-8 0 .1" />
   </>,
   attack: <>
     <path className="ink-wash" d="m34 27 57 1 1 43-58-2z" />

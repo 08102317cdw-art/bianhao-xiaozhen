@@ -2,10 +2,9 @@ import { useId, useLayoutEffect, useRef } from "react";
 import { CaseSketch } from "./SketchArt.tsx";
 import "./night-transition.css";
 
-export function NightTransition({ stage, night, victims, onSkip }: {
+export function NightTransition({ stage, night, onSkip }: {
   stage: "night" | "attack";
   night: number;
-  victims: number[];
   onSkip: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -40,7 +39,7 @@ export function NightTransition({ stage, night, victims, onSkip }: {
         <h2 id={titleId}>{attack ? "夜袭" : "入夜"}</h2>
         <p id={descriptionId} className="night-scene__description">
           {attack
-            ? (victims.length ? `${victims.map((seat) => `${seat}号`).join("、")}遭到夜袭。` : "夜袭结果将在黎明公布。")
+            ? "天亮后公布遇害身份。"
             : "夜间行动开始，各角色按技能结算。"}
         </p>
         <button className="night-scene__skip" type="button" onClick={onSkip} autoFocus>跳过</button>
