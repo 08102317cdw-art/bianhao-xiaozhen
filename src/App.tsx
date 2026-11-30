@@ -3,7 +3,7 @@ import { createGame } from "./game/game.ts";
 import { RULES } from "./game/rules.ts";
 import { factionLabel, factionOfRole, roleDef, roleName, ROLE_ORDER } from "./game/roles.ts";
 import { campaign, tutorial } from "./game/scenarios.ts";
-import { createSkirmish } from "./game/skirmish.ts";
+import { customCaseError, defaultCustomCase, type CustomCaseDraft } from "./game/skirmish.ts";
 import { loadSave, writeSave, type SaveData } from "./game/storage.ts";
 import type { Faction, GameState, RoleId, Scenario } from "./game/types.ts";
 import { Play } from "./ui/Play.tsx";
@@ -11,6 +11,7 @@ import { RoleCard, RoleGlyph } from "./ui/glyphs.tsx";
 import { AudioToggle } from "./ui/AudioToggle.tsx";
 import { readSoundPreference, TownAudio, writeSoundPreference } from "./audio.ts";
 import { CaseSketch, CitySketch } from "./ui/SketchArt.tsx";
+import { CustomCase } from "./ui/CustomCase.tsx";
 import "./ui/shell.css";
 
 const factions: Faction[] = ["town", "neutral", "evil"];
@@ -18,7 +19,7 @@ const factions: Faction[] = ["town", "neutral", "evil"];
 type Tab = "map" | "codex";
 
 type Route =
-  | { name: "map" }
+  | { name: "map" | "custom" }
   | { name: "briefing"; scenario: Scenario }
   | { name: "game"; game: GameState; firstNight?: boolean };
 
@@ -29,7 +30,6 @@ export default function App() {
   const [codexRole, setCodexRole] = useState<RoleId | null>(null);
   const [ruleId, setRuleId] = useState<string | null>(null);
   const [playKey, setPlayKey] = useState(0);
-  const [seedText, setSeedText] = useState("1024");
   const [soundEnabled, setSoundEnabled] = useState(readSoundPreference);
   const [audio] = useState(() => new TownAudio(soundEnabled));
 
@@ -64,10 +64,10 @@ export default function App() {
 
   function remember(game: GameState, firstNight = false) {
     setSave((current) => ({
-      version: 1,
+      ...current,
       tutorialDone: current.tutorialDone || (game.scenario.id === "tutorial" && game.status === "won"),
       completed:
-        game.status === "won" && !current.completed.includes(game.scenario.id)
+        game.status === "won" && game.scenario.mode !== "skirmish" && !current.completed.includes(game.scenario.id)
           ? [...current.completed, game.scenario.id]
           : current.completed,
       match: game.status === "playing" ? game : null,
@@ -86,6 +86,15 @@ export default function App() {
 
   function resume() {
     if (continueMatch) setRoute({ name: "game", game: continueMatch });
+  }
+
+  function changeCustomCase(customCase: CustomCaseDraft) {
+    setSave((current) => ({ ...current, customCase }));
+  }
+
+  function openCustomCase() {
+    if (!save.customCase) changeCustomCase(defaultCustomCase());
+    setRoute({ name: "custom" });
   }
 
   return (
@@ -124,19 +133,34 @@ export default function App() {
             <MapScreen
               save={save}
               continueMatch={continueMatch}
-              seedText={seedText}
-              setSeedText={setSeedText}
               onContinue={resume}
               onOpen={(scenario) => setRoute({ name: "briefing", scenario })}
-              onSkirmish={(seed) => setRoute({ name: "briefing", scenario: createSkirmish(seed) })}
+              onCustom={openCustomCase}
             />
           ) : (
             <CodexScreen onOpenRole={setCodexRole} onOpenRule={setRuleId} />
           )}
         </>
       )}
+      {route.name === "custom" && save.customCase ? (
+        <ShellSheet
+          title="自制关卡"
+          onDismiss={() => setRoute({ name: "map" })}
+          actions={<>
+            <button className="btn ghost" type="button" onClick={() => setRoute({ name: "map" })}>返回</button>
+            <button className="btn go" type="submit" form="custom-case-form" disabled={!!customCaseError(save.customCase)}>查看简报</button>
+          </>}
+        >
+          <CustomCase draft={save.customCase} onChange={changeCustomCase} onReview={(scenario) => setRoute({ name: "briefing", scenario })} />
+        </ShellSheet>
+      ) : null}
       {route.name === "briefing" ? (
-        <Briefing scenario={route.scenario} onBack={() => setRoute({ name: "map" })} onStart={() => start(route.scenario)} />
+        <Briefing
+          scenario={route.scenario}
+          onBack={() => setRoute({ name: route.scenario.mode === "skirmish" ? "custom" : "map" })}
+          onStart={() => start(route.scenario)}
+          onOpenRole={setCodexRole}
+        />
       ) : null}
       {activeRole ? (
         <ShellSheet
@@ -207,19 +231,15 @@ function afterWin(
 function MapScreen({
   save,
   continueMatch,
-  seedText,
-  setSeedText,
   onContinue,
   onOpen,
-  onSkirmish,
+  onCustom,
 }: {
   save: SaveData;
   continueMatch: GameState | null;
-  seedText: string;
-  setSeedText: (value: string) => void;
   onContinue: () => void;
   onOpen: (scenario: Scenario) => void;
-  onSkirmish: (seed: number) => void;
+  onCustom: () => void;
 }) {
   const nodes = [
     { id: "tutorial", label: "入门", title: tutorial.title, scenario: tutorial, open: true, done: save.tutorialDone },
@@ -257,7 +277,7 @@ function MapScreen({
                 {next.id !== "tutorial" ? <span>{next.title}</span> : null}
               </>
             ) : (
-              <button className="btn go" type="button" onClick={() => onSkirmish(Number(seedText || "1"))}>开始自由夜巡</button>
+              <button className="btn go" type="button" onClick={onCustom}>自制关卡</button>
             )}
           </div>
         </div>
@@ -298,23 +318,16 @@ function MapScreen({
         </ol>
       </section>
 
-      <section className="free-night" aria-labelledby="free-night-title">
-        <div className="free-night-about">
-          <span className="free-night-icon" aria-hidden="true"><RoleGlyph role="medium" light /></span>
+      <section className="custom-entry" aria-labelledby="custom-case-title">
+        <div className="custom-entry-about">
+          <span className="custom-entry-icon" aria-hidden="true"><RoleGlyph role="journalist" light /></span>
           <div>
-            <h2 id="free-night-title">自由夜巡</h2>
-            <p>{save.tutorialDone ? "同一种子 · 同一局" : "通关教学后解锁"}</p>
+            <h2 id="custom-case-title">自制关卡</h2>
+            <p>{save.tutorialDone ? "自选角色，编排一局案件。" : "通关教学后解锁"}</p>
           </div>
         </div>
         {save.tutorialDone ? (
-          <form className="free-night-form" onSubmit={(event) => { event.preventDefault(); onSkirmish(Number(seedText || "1")); }}>
-            <div className="free-night-seed">
-              <label htmlFor="night-seed">种子</label>
-              <input id="night-seed" inputMode="numeric" value={seedText} onChange={(event) => setSeedText(event.target.value.replace(/[^\d]/g, "").slice(0, 9))} />
-            </div>
-            <button className="btn ghost" type="button" onClick={() => setSeedText(String(Math.floor(Math.random() * 900000) + 1000))}>换种子</button>
-            <button className="btn go" type="submit">开始夜巡</button>
-          </form>
+          <button className="btn go" type="button" onClick={onCustom}>编辑关卡</button>
         ) : null}
       </section>
     </main>
@@ -356,7 +369,12 @@ function CodexScreen({ onOpenRole, onOpenRule }: { onOpenRole: (id: RoleId) => v
   );
 }
 
-function Briefing({ scenario, onBack, onStart }: { scenario: Scenario; onBack: () => void; onStart: () => void }) {
+function Briefing({ scenario, onBack, onStart, onOpenRole }: {
+  scenario: Scenario;
+  onBack: () => void;
+  onStart: () => void;
+  onOpenRole: (role: RoleId) => void;
+}) {
   const groups = new Map<Faction, Map<RoleId, number>>();
   for (const player of scenario.players) {
     const faction = factionOfRole(player.role);
@@ -377,12 +395,12 @@ function Briefing({ scenario, onBack, onStart }: { scenario: Scenario; onBack: (
           <CaseSketch className="stage-preview" motif={artIndex ?? "free"} />
         </div>
         <details className="briefing-details" open={scenario.mode === "tutorial"}>
-          <summary>{scenario.mode === "skirmish" ? `${scenario.subtitle} · 夜巡规则` : scenario.subtitle}</summary>
+          <summary>{scenario.subtitle}</summary>
           <p className="briefing-copy">{scenario.briefing}</p>
         </details>
       </div>
       <div className="briefing-roster">
-        <div className="briefing-roster-heading"><h3>本局名册</h3><span>{scenario.players.length} 人</span></div>
+        <div className="briefing-roster-heading"><h3>本局名册</h3><span>{scenario.players.length} 人 · 点卡片查看技能</span></div>
         {factions.map((faction) => {
           const bucket = groups.get(faction);
           if (!bucket) return null;
@@ -392,7 +410,9 @@ function Briefing({ scenario, onBack, onStart }: { scenario: Scenario; onBack: (
               <div className="briefing-group-title"><strong>{factionLabel(faction)}</strong><span>{count} 人</span></div>
               <div className="briefing-role-cards">
                 {[...bucket.entries()].map(([role, n]) => (
-                  <RoleCard key={role} faction={faction} role={role} label={n > 1 ? `${roleName(role)}×${n}` : roleName(role)} />
+                  <button className="briefing-role" key={role} type="button" onClick={() => onOpenRole(role)} aria-label={`查看${roleName(role)}的技能`}>
+                    <RoleCard faction={faction} role={role} label={n > 1 ? `${roleName(role)}×${n}` : roleName(role)} />
+                  </button>
                 ))}
               </div>
             </div>

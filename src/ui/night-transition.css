@@ -44,6 +44,7 @@
 
 .night-scene__art .case-sketch { width: 100%; }
 .night-scene[data-stage="night"] .ink-animated { animation: night-light-fade 1200ms ease-out both; }
+.night-scene .ink-moon { animation: moon-rise 820ms ease-out both; }
 .night-scene[data-stage="attack"] .ink-animated {
   stroke-dasharray: 1;
   animation: night-ink-draw 440ms ease-out both;
@@ -93,6 +94,11 @@
   100% { opacity: .35; }
 }
 
+@keyframes moon-rise {
+  from { transform: translateY(13px); }
+  to { transform: translateY(0); }
+}
+
 @keyframes night-ink-draw {
   from { stroke-dashoffset: 1; }
   to { stroke-dashoffset: 0; }
@@ -100,5 +106,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .night-scene .night-scene__inner,
+  .night-scene .ink-moon,
   .night-scene[data-stage] .ink-animated { animation: none; }
 }

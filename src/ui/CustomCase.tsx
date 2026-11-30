@@ -1,0 +1,57 @@
+import { factionLabel, factionOfRole, roleName, ROLE_ORDER } from "../game/roles.ts";
+import { createCustomCase, customCaseError, customCaseLimits, defaultCustomCase, type CustomCaseDraft } from "../game/skirmish.ts";
+import type { Faction, RoleId, Scenario } from "../game/types.ts";
+
+const factions: Faction[] = ["town", "neutral", "evil"];
+const availableRoles = factions.map((faction) => ({
+  faction,
+  roles: ROLE_ORDER.filter((role) => factionOfRole(role) === faction),
+}));
+
+export function CustomCase({ draft, onChange, onReview }: {
+  draft: CustomCaseDraft;
+  onChange: (draft: CustomCaseDraft) => void;
+  onReview: (scenario: Scenario) => void;
+}) {
+  const error = customCaseError(draft);
+  function setRoles(roles: RoleId[]) {
+    onChange({ ...draft, roles, inquiries: Math.min(draft.inquiries, roles.length) });
+  }
+
+  return (
+    <form id="custom-case-form" className="case-editor" onSubmit={(event) => {
+      event.preventDefault();
+      if (!error) onReview(createCustomCase(draft));
+    }}>
+      <label>案件名称<input maxLength={24} placeholder="自制案件" value={draft.title} onChange={(event) => onChange({ ...draft, title: event.target.value })} /></label>
+      <div className="case-editor-settings">
+        <label>种子<input inputMode="numeric" maxLength={9} value={draft.seed} onChange={(event) => onChange({ ...draft, seed: event.target.value.replace(/\D/g, "") })} /></label>
+        <label>每日问询次数
+          <select value={draft.inquiries} onChange={(event) => onChange({ ...draft, inquiries: Number(event.target.value) })}>
+            {Array.from({ length: draft.roles.length }, (_, index) => <option key={index + 1} value={index + 1}>{index + 1}</option>)}
+          </select>
+        </label>
+      </div>
+      <fieldset>
+        <legend>角色名册（{draft.roles.length} 人）</legend>
+        <div className="case-editor-roster">
+          {draft.roles.map((role, index) => (
+            <div className="case-editor-row" key={index}>
+              <select aria-label={`名册第 ${index + 1} 项角色`} value={role} onChange={(event) => setRoles(draft.roles.map((entry, at) => at === index ? event.target.value as RoleId : entry))}>
+                {availableRoles.map((group) => <optgroup label={factionLabel(group.faction)} key={group.faction}>
+                  {group.roles.map((entry) => <option key={entry} value={entry}>{roleName(entry)}</option>)}
+                </optgroup>)}
+              </select>
+              <button type="button" className="case-editor-remove" aria-label={`移除第 ${index + 1} 项角色`} disabled={draft.roles.length <= customCaseLimits.min} onClick={() => setRoles(draft.roles.filter((_, at) => at !== index))}>×</button>
+            </div>
+          ))}
+        </div>
+        <div className="case-editor-tools">
+          <button className="btn ghost" type="button" disabled={draft.roles.length >= customCaseLimits.max} onClick={() => setRoles([...draft.roles, "bystander"])}>添加角色</button>
+          <button className="btn ghost" type="button" onClick={() => onChange({ ...defaultCustomCase(Math.floor(Math.random() * 999999999)), title: draft.title })}>随机名册</button>
+        </div>
+      </fieldset>
+      {error ? <p className="case-editor-error" role="status">{error}</p> : null}
+    </form>
+  );
+}

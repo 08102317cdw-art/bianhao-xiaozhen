@@ -142,7 +142,7 @@
   gap: 12px;
   margin-bottom: 12px;
 }
-.archive-section-heading h2, .codex-section h2, .free-night h2 {
+.archive-section-heading h2, .codex-section h2, .custom-entry h2 {
   margin: 0;
   color: var(--text);
   font-size: 1.24rem;
@@ -215,7 +215,7 @@
 .archive-sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .archive-card strong { align-self: center; padding: 8px 10px 9px; font-size: 1rem; line-height: 1.34; letter-spacing: .018em; overflow-wrap: anywhere; }
 
-.free-night {
+.custom-entry {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -227,8 +227,8 @@
   border-radius: 12px;
   background: var(--surface);
 }
-.free-night-about { display: flex; align-items: center; gap: 13px; }
-.free-night-icon {
+.custom-entry-about { display: flex; align-items: center; gap: 13px; }
+.custom-entry-icon {
   display: grid;
   flex: 0 0 43px;
   width: 43px;
@@ -239,23 +239,28 @@
   background: #3c332b;
   color: var(--gold);
 }
-.free-night-icon svg { width: 27px; height: 27px; }
-.free-night p { margin: 4px 0 0; color: var(--muted); font-size: .9rem; line-height: 1.55; }
-.free-night-form { min-width: 0; display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
-.free-night-form .btn { min-height: 44px; flex: 0 0 auto; padding-inline: 14px; }
-.free-night-seed { display: grid; gap: 4px; min-width: 90px; max-width: 126px; }
-.free-night-seed label { color: var(--muted); font-size: .8rem; }
-.free-night-seed input {
+.custom-entry-icon svg { width: 27px; height: 27px; }
+.custom-entry p { margin: 4px 0 0; color: var(--muted); font-size: .9rem; line-height: 1.55; }
+.case-editor { display: grid; gap: 13px; }
+.case-editor label { display: grid; gap: 5px; font-size: .88rem; font-weight: 700; }
+.case-editor :is(select, input) {
   width: 100%;
+  min-width: 0;
   min-height: 44px;
-  padding: 8px 10px;
-  color: var(--text);
-  border: 1px solid #637579;
+  padding: 6px 8px;
+  color: var(--paper-ink);
+  background: #f4ebd7;
+  border: 1px solid #bca991;
   border-radius: 7px;
-  background: var(--bg);
-  font-variant-numeric: tabular-nums;
+  font-weight: 500;
 }
-.free-night-seed input:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.case-editor-settings, .case-editor-roster { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+.case-editor fieldset { min-width: 0; margin: 0; padding: 8px; border: 1px solid #baa98b; border-radius: 8px; }
+.case-editor legend { padding-inline: 4px; font-weight: 700; }
+.case-editor-row { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 3px; }
+.case-editor-remove { color: #8b382d; background: #f4ebd7; border: 1px solid #bca991; border-radius: 7px; font-size: 1.2rem; }
+.case-editor-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.case-editor-error { color: #8b382d; font-size: .87rem; }
 
 .codex-intro { margin: 4px 0 27px; }
 .codex-intro h1 { font-size: clamp(2.1rem, 4.5vw, 3.2rem); }
@@ -387,6 +392,8 @@
 .briefing-group.is-neutral .briefing-group-title strong { color: #225457; }
 .briefing-group.is-evil .briefing-group-title strong { color: #843e36; }
 .briefing-role-cards { display: flex; flex-wrap: wrap; align-items: stretch; gap: 7px; --card-width: 72px; --card-height: 78px; --card-icon: 32px; }
+.briefing-role { padding: 0; background: none; border: 0; border-radius: var(--card-radius, 9px); }
+.briefing-role:hover .rcard { border-color: var(--tile-stamp); }
 .role-folio { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: start; gap: 16px; }
 .role-folio-emblem {
   display: grid;
@@ -436,11 +443,8 @@
   .archive-lock { width: 8px; height: 6px; }
   .archive-lock::before { inset-inline: 1px; }
   .archive-card strong { min-height: 31px; padding: 6px 5px; font-size: .86rem; }
-  .free-night { margin-top: 17px; padding: 12px; }
-  .free-night-about { gap: 9px; }
-  .free-night-form { width: 100%; }
-  .free-night-seed { flex: 1 1 90px; }
-  .free-night-form .btn { padding-inline: 8px; font-size: .87rem; }
+  .custom-entry { margin-top: 17px; padding: 12px; gap: 10px; }
+  .custom-entry-about { gap: 9px; }
   .codex-intro { margin-bottom: 19px; }
   .codex-section { margin-bottom: 19px; }
   .codex-entry { min-height: 59px; gap: 7px; padding: 7px; }
@@ -456,6 +460,10 @@
   .role-folio { grid-template-columns: 56px minmax(0, 1fr); gap: 10px; }
   .role-folio-emblem { height: 62px; }
   .role-folio-emblem svg { width: 41px; height: 45px; }
+}
+
+@media (max-width: 405px) {
+  .case-editor-roster { grid-template-columns: 1fr; }
 }
 
 @media (prefers-reduced-motion: reduce) {
