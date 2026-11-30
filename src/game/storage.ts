@@ -47,7 +47,8 @@ function isGame(value: GameState): boolean {
 }
 
 function upgradeMatch(match: GameState): GameState {
-  if (match.killerId !== undefined) return match;
+  const ready = ensureMatchId(match);
+  if (ready.killerId !== undefined) return ready;
   const scenario = normalizeKillerScenario(match.scenario);
   const lastNight = match.archives.at(-1);
   const duringNight = match.players.filter((person) => lastNight?.aliveAtStart.includes(person.id) && person.faction === "evil");
@@ -74,9 +75,17 @@ function upgradeMatch(match: GameState): GameState {
     return { ...entry, text: `${person.seat}号 · ${roleName(person.role)} · ${factionLabel(person.faction)}` };
   });
   return {
-    ...match, scenario, killerId, players, deaths, log,
+    ...ready, scenario, killerId, players, deaths, log,
     truth: upgradeStatements(match.truth), spoken: upgradeStatements(match.spoken),
     revealText: match.modal === "reveal" ? log.filter((entry) => entry.kind === "execution").at(-1)?.text ?? "" : match.revealText,
+  };
+}
+
+function ensureMatchId(match: GameState): GameState {
+  if (typeof match.matchId === "string" && match.matchId) return match;
+  return {
+    ...match,
+    matchId: `legacy-${match.scenario.id}-${match.day}-${match.nightsResolved}-${match.log.length}`,
   };
 }
 

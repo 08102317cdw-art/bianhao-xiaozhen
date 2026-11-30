@@ -21,6 +21,7 @@ export function createGame(source: Scenario): GameState {
     .map((spec) => initPlayer(spec, scenario));
   const blank: GameState = {
     scenario,
+    matchId: crypto.randomUUID(),
     day: 1,
     phase: "dawn",
     modal: "dawn",
@@ -218,7 +219,6 @@ export function execute(state: GameState, id: string): GameState {
   const lines = [
     `${player.seat}号 · ${roleName(player.role)} · ${factionLabel(player.faction)}`,
   ];
-  if (player.testimonyNight > 0) lines.push(player.claim === player.role ? "自称属实" : `伪装成${roleName(player.claim)}`);
   if (player.role === "scapegoat") lines.push("下一夜黑手党按兵。");
   if (judged.reason) lines.push(judged.reason);
   const revealText = lines.join("\n");

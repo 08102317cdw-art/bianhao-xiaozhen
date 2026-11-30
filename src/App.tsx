@@ -47,9 +47,11 @@ export default function App() {
   useEffect(() => {
     const activate = () => audio.activate();
     const visibilityChanged = () => audio.setVisible(!document.hidden);
+    window.addEventListener("pointerdown", activate);
     window.addEventListener("click", activate);
     document.addEventListener("visibilitychange", visibilityChanged);
     return () => {
+      window.removeEventListener("pointerdown", activate);
       window.removeEventListener("click", activate);
       document.removeEventListener("visibilitychange", visibilityChanged);
       audio.dispose();

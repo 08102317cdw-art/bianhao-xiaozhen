@@ -377,6 +377,52 @@ h1, h2, h3, h4, p { margin: 0; }
 .end-grid article { min-width: 0; text-align: center; }
 .end-grid .rcard { margin-inline: auto; max-width: 100%; }
 .end-grid small { display: block; margin-top: 3px; color: #59594b; font-size: .73rem; overflow-wrap: anywhere; }
+.flow-identity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 140px;
+}
+.flow-identity .rcard {
+  --card-width: 58px;
+  --card-height: 72px;
+  --card-icon: 28px;
+  --card-title-size: 10px;
+  --card-pad: 3px 2px;
+  flex: 0 0 auto;
+}
+.flow-identity h2 { font-size: .95rem; }
+.flow-identity-cause {
+  flex: 1 0 100%;
+  margin: 0;
+  color: #ffb2a5;
+  font-size: .8rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.rcard-title { white-space: nowrap; }
+
+.settlement { width: min(420px, 100%); }
+.settlement h2 { font-size: clamp(1.35rem, 6vw, 1.7rem); letter-spacing: .04em; }
+.settlement-message { margin: 0 0 12px; font-weight: 700; }
+.settlement-stats {
+  display: grid;
+  gap: 2px;
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  background: #f4ead6;
+  border: 1px solid #cbbb9e;
+  border-radius: 8px;
+}
+.settlement-stats div { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; }
+.settlement-stats div + div { border-top: 1px solid #e3d5bb; }
+.settlement-stats dt { color: #6d5938; font-weight: 700; }
+.settlement-stats dd { margin: 0; color: var(--paper-ink); font-weight: 800; font-variant-numeric: tabular-nums; }
+.settlement-remark { margin: 0 0 12px; color: #8a6430; font-weight: 800; text-align: center; }
+.settlement-primary { width: 100%; margin-bottom: 8px; }
+.settlement .sheet-actions { margin-top: 0; }
+.settlement .end-grid { margin-bottom: 12px; }
 .ghost-card {
   --card-width: 76px;
   --card-height: 90px;

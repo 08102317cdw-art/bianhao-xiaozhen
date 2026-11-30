@@ -1,14 +1,16 @@
 import { renderTownScore, type SoundScene } from "./score.ts";
+import { playSting, type Sting } from "./stings.ts";
 
-export type SoundCue = "file" | "night" | "attack" | "dawn" | "seal";
+export type SoundCue = "file" | "night" | "attack" | "dawn" | "seal" | Sting;
 export type AudioVolumes = { music: number; effects: number };
 
 const preferenceKey = "bianhao-xiaozhen:audio";
 const musicLevel = 0.42;
 const quietMusicLevel = 0.16;
 const effectsLevel = 0.46;
-const effectLevels: Record<SoundCue, number> = { file: 0.9, night: 0.8, attack: 0.62, dawn: 0.78, seal: 0.58 };
-const effects: Record<SoundCue, string> = {
+type FileCue = Exclude<SoundCue, Sting>;
+const effectLevels: Record<FileCue, number> = { file: 0.9, night: 0.8, attack: 0.62, dawn: 0.78, seal: 0.58 };
+const effects: Record<FileCue, string> = {
   file: new URL("./assets/audio/file-card.mp3", import.meta.url).href,
   night: new URL("./assets/audio/night-signal.mp3", import.meta.url).href,
   attack: new URL("./assets/audio/shutter.mp3", import.meta.url).href,
@@ -143,20 +145,21 @@ export class TownAudio {
   }
 
   play(cue: SoundCue) {
+    if (!this.#volumes.effects || document.hidden) return;
+    this.activate();
     const context = this.#context;
     const output = this.#effects;
-    if (!context || !output || !this.#volumes.effects || document.hidden) return;
-    const started = performance.now();
-    void this.#buffer(effects[cue], context).then((buffer) => {
-      if (this.#context !== context || context.state !== "running" || !this.#volumes.effects || document.hidden || performance.now() - started > 1000) return;
-      const source = context.createBufferSource();
-      const level = context.createGain();
-      source.buffer = buffer;
-      level.gain.value = effectLevels[cue];
-      source.connect(level).connect(output);
-      source.onended = () => { source.disconnect(); level.disconnect(); };
-      source.start();
-    }).catch(() => {});
+    if (!context || !output) return;
+    const run = () => {
+      if (this.#context !== context || context.state !== "running" || !this.#volumes.effects || document.hidden) return;
+      if (cue === "correct" || cue === "celebrate" || cue === "miss") {
+        try { playSting(cue, context, output); } catch { /* A missing synth node should not stop the match. */ }
+        return;
+      }
+      this.#playFile(cue, context, output);
+    };
+    if (context.state === "running") run();
+    else void context.resume().then(run).catch(() => {});
   }
 
   dispose() {
@@ -197,6 +200,20 @@ export class TownAudio {
 
   #musicVolume() {
     return (this.#ducked ? quietMusicLevel : musicLevel) * this.#volumes.music / 100;
+  }
+
+  #playFile(cue: FileCue, context: AudioContext, output: GainNode) {
+    const started = performance.now();
+    void this.#buffer(effects[cue], context).then((buffer) => {
+      if (this.#context !== context || context.state !== "running" || !this.#volumes.effects || document.hidden || performance.now() - started > 1000) return;
+      const source = context.createBufferSource();
+      const level = context.createGain();
+      source.buffer = buffer;
+      level.gain.value = effectLevels[cue];
+      source.connect(level).connect(output);
+      source.onended = () => { source.disconnect(); level.disconnect(); };
+      source.start();
+    }).catch(() => {});
   }
 
   #buffer(url: string, context: AudioContext) {
