@@ -1,0 +1,35 @@
+const updates = [
+  {
+    title: "声音设置与公告",
+    date: "2026-11-30",
+    changes: ["背景音乐和音效可单独调节，音量设为 0 时该项静音。", "主导航新增公告，可随时查看版本更新。"],
+  },
+  {
+    title: "第一章 · 环线疑案",
+    date: "2026-11-30",
+    changes: ["1-1 至 1-8 归入第一章，沿手绘街区路线依次调查。", "章节封面和案件简报加入过渡动画。"],
+  },
+  {
+    title: "开局流程与自制关卡",
+    date: "2026-11-30",
+    changes: ["开局加入洗牌、发牌和月夜过场。遇害身份逐张翻牌公布，死因归入对应的夜晚。", "简报中点击身份牌即可查看技能。通关教学后，可编辑自制关卡的名册和每日问询次数。"],
+  },
+  {
+    title: "手绘案卷美术",
+    date: "2026-11-30",
+    changes: ["街区、案件插画、身份牌和夜间过场统一为手绘线稿。"],
+  },
+];
+
+export function UpdateNotices() {
+  return (
+    <ol className="update-notices">
+      {updates.map((update) => (
+        <li key={update.title}>
+          <header><h3>{update.title}</h3><time dateTime={update.date}>{update.date.replaceAll("-", ".")}</time></header>
+          <ul>{update.changes.map((change) => <li key={change}>{change}</li>)}</ul>
+        </li>
+      ))}
+    </ol>
+  );
+}
