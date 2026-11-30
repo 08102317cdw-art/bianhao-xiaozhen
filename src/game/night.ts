@@ -179,7 +179,7 @@ export function resolveNight(input: {
   for (const [id, list] of fatal) {
     const vet = list.find((a) => a.kind === "veteran");
     const bg = list.find((a) => a.kind === "bodyguard");
-    if (vet) preliminary.push({ id, cause: "veteran", hostId: vet.attackerId });
+    if (vet) preliminary.push({ id, cause: players.find((p) => p.id === vet.attackerId)?.role === "hunter" ? "hunter" : "veteran", hostId: vet.attackerId });
     else if (bg) preliminary.push({ id, cause: "bodyguard", guardedId: bg.originalTargetId });
     else preliminary.push({ id, cause: "night-kill" });
   }
@@ -245,7 +245,7 @@ export function resolveNight(input: {
       player.died = record;
       if (!cleaned) player.revealed = true;
     }
-    if (death.cause === "veteran" && death.hostId) {
+    if ((death.cause === "hunter" || death.cause === "veteran") && death.hostId) {
       const host = players.find((p) => p.id === death.hostId);
       if (host) host.revealed = true;
     }
@@ -254,7 +254,7 @@ export function resolveNight(input: {
   for (const intent of intents) {
     const player = players.find((p) => p.id === intent.actorId);
     if (!player || intent.cancelled) continue;
-    if (intent.type === "alert") player.veteranCharges = Math.max(0, player.veteranCharges - 1);
+    if (intent.type === "alert" && player.role === "veteran") player.veteranCharges = Math.max(0, player.veteranCharges - 1);
     if (intent.type === "confirm" && intent.targets[0]) player.confirmerUsed = true;
     if (intent.type === "protect" && intent.targets[0]) player.lastProtect = intent.targets[0];
     if (intent.type === "guard" && intent.targets[0]) player.lastGuard = intent.targets[0];
@@ -421,7 +421,7 @@ function trueSpeech(
       return { ...base, kind: { type: "lurk" } };
     case "idle":
     default:
-      if (player.role === "veteran") return { ...base, kind: { type: "alert", on: false, kills: [] } };
+      if (player.role === "veteran" || player.role === "hunter") return { ...base, kind: { type: "alert", on: false, kills: [] } };
       if (player.role === "scrambler") {
         const target = scramblerTarget(player, ctx.players, ctx.scenario, ctx.night, ctx.aliveAtStart) ?? player.id;
         return { ...base, kind: { type: "scrambler-true", target } };
@@ -485,6 +485,7 @@ function generateLie(
     }
   }
 
+  if ((claim === "registrar" && night !== 1) || (claim === "pathfinder" && night % 2 !== 0)) return { ...base, kind: { type: "idle" } };
   switch (claim) {
     case "watcher": {
       const house = rotate();
@@ -498,6 +499,7 @@ function generateLie(
       return { ...base, kind: { type: "watch", house, visitors } };
     }
     case "tracker":
+    case "pathfinder":
     case "journalist": {
       const target = rotate();
       if (!target) return { ...base, kind: { type: "idle" } };
@@ -545,8 +547,9 @@ function generateLie(
       const wrong = scenario.players.map((p) => p.role).find((r) => r !== pick.role) ?? "bystander";
       return { ...base, kind: { type: "medium", target: pick.id, role: wrong } };
     }
+    case "registrar":
     case "confirmer": {
-      if (night < 2) return { ...base, kind: { type: "confirm-idle" } };
+      if (claim === "confirmer" && night < 2) return { ...base, kind: { type: "confirm-idle" } };
       const target = rotate();
       if (!target) return { ...base, kind: { type: "confirm-idle" } };
       const real = players.find((p) => p.id === target)?.role ?? "bystander";
@@ -573,6 +576,8 @@ function generateLie(
         kind: { type: "bounty", target, faction: flipFaction(factionOfRole(role)), visited: night === 1 },
       };
     }
+    case "hunter":
+      return { ...base, kind: { type: "alert", on: night % 2 === 0, kills: [] } };
     case "veteran":
       return { ...base, kind: { type: "alert", on: false, kills: [] } };
     default:
@@ -590,7 +595,7 @@ function intentForKiller(
 ): Intent {
   if (suppressed) return { actorId: killer.id, seat: killer.seat, type: "idle", targets: [], cancelled: false };
   const script = scenario.scripts?.[`${killer.id}:${night}`];
-  if (script?.type === "kill" || script?.type === "idle") return { actorId: killer.id, seat: killer.seat, type: script.type, targets: script.targets ?? [], cancelled: false };
+  if (script?.type === "idle" || (script?.type === "kill" && script.targets?.[0] && alive.has(script.targets[0]))) return { actorId: killer.id, seat: killer.seat, type: script.type, targets: script.targets ?? [], cancelled: false };
   const target = pickVictim(players, alive, killer.id);
   if (!target) return { actorId: killer.id, seat: killer.seat, type: "idle", targets: [], cancelled: false };
   return { actorId: killer.id, seat: killer.seat, type: "kill", targets: [target], cancelled: false };
@@ -605,7 +610,18 @@ function intentForRole(
   killerIntent: Intent | null,
 ): Intent {
   const script = scenario.scripts?.[`${player.id}:${night}`];
-  if (script && (!staysHome(player.role) || script.type === "idle" || (player.role === "veteran" && script.type === "alert"))) {
+  if (player.role === "hunter" || player.role === "registrar" || player.role === "pathfinder") {
+    const intent: Intent = { actorId: player.id, seat: player.seat, type: "idle", targets: [], cancelled: false };
+    if (player.role === "hunter") return { ...intent, type: night % 2 === 0 ? "alert" : "idle" };
+    const active = player.role === "registrar" ? night === 1 : night % 2 === 0;
+    if (!active) return intent;
+    const type = player.role === "registrar" ? "confirm" : "track";
+    const candidates = livingRing(players, player.id, alive);
+    const chosen = script?.type === type && candidates.find((p) => p.id === script.targets?.[0]);
+    const target = chosen ? chosen.id : pickRotate(candidates, night);
+    return { ...intent, type, targets: target ? [target] : [] };
+  }
+  if (script && (script.targets ?? []).every((id) => script.type === "medium" ? !alive.has(id) : alive.has(id)) && (!staysHome(player.role) || script.type === "idle" || (player.role === "veteran" && script.type === "alert"))) {
     const targets = player.role === "disguiser" ? (script.targets ?? []).filter((id) => players.find((person) => person.id === id)?.role !== "bystander") : script.targets ?? [];
     return { actorId: player.id, seat: player.seat, type: script.type, targets, cancelled: false };
   }
@@ -681,7 +697,7 @@ export function reissueDisguise(person: PlayerState, scenario: Scenario, players
     const { night, aliveAtStart, visits, killerId, deaths } = archive;
     const scripted = scenario.lies?.[`${person.id}:${night}`];
     if (scripted?.formatRole === person.claim) return speak({ ...scripted, night, actorId: person.id }, nameOf);
-    const outcomeFor = (id: string) => deaths.some((death) => death.id === id && death.cause !== "veteran") ? "died" : "none";
+    const outcomeFor = (id: string) => deaths.some((death) => death.id === id && (death.cause === "night-kill" || death.cause === "bodyguard")) ? "died" : "none";
     return speak(generateLie(person, scenario, night, players, new Set(aliveAtStart), visits, outcomeFor, killerId ?? null), nameOf);
   });
 }

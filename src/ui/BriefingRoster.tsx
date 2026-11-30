@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent } from "react";
-import { factionLabel, factionOfRole, roleDef } from "../game/roles.ts";
+import { AFFILIATIONS, affiliationOfRole, factionLabel, factionOfRole, roleDef } from "../game/roles.ts";
 import type { Faction, RoleId, ScenarioPlayer } from "../game/types.ts";
 import { RoleCard } from "./glyphs.tsx";
 import type { TownAudio } from "../audio.ts";
@@ -12,10 +12,10 @@ const quickNotes: Partial<Record<RoleId, string>> = {
   bodyguard: "替保护对象挡一次夜袭，自己身亡。",
   bystander: "身份无法冒称，始终是城镇。没有夜间能力，不会出门。",
   confirmer: "第 2 夜起可验明一人真实身份，全局一次。",
-  disguiser: "伪装成城镇，可骗过线人和警长。",
+  disguiser: "查验时显示为善良，可骗过线人和警长。",
   mafioso: "潜伏并伪装，可能接任黑手党的夜袭职责。",
   scapegoat: "被处刑后，黑手党下一夜停止夜袭。",
-  scrambler: "自称线人，口供会对调城镇与黑手党。",
+  scrambler: "自称线人，口供会对调善良与邪恶。",
   veteran: "奇数夜可警戒并反杀来访者，最多两次。",
 };
 
@@ -158,9 +158,12 @@ export function BriefingRoster({ players, onOpenRole, audio }: {
         return (
           <div className={`briefing-group is-${faction}`} key={faction}>
             <div className="briefing-group-title"><strong>{factionLabel(faction)}</strong><span>{count} 人</span></div>
-            <div className="briefing-role-cards">
-              {group.map(([entry, n]) => <BriefingRoleButton key={entry} role={entry} count={n} peeking={note?.role === entry} onPeek={onPeek} onTap={onTap} />)}
-            </div>
+            {Object.entries(AFFILIATIONS).filter(([key]) => group.some(([entry]) => affiliationOfRole(entry) === key)).map(([key, groupInfo]) => <div key={key} className="briefing-subgroup">
+              <small>{groupInfo.name}</small>
+              <div className="briefing-role-cards">
+              {group.filter(([entry]) => affiliationOfRole(entry) === key).map(([entry, n]) => <BriefingRoleButton key={entry} role={entry} count={n} peeking={note?.role === entry} onPeek={onPeek} onTap={onTap} />)}
+              </div>
+            </div>)}
           </div>
         );
       })}

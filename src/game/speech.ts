@@ -140,8 +140,8 @@ export function speak(input: SpeechInput, nameOf: (id: string) => string): State
       controlled(actorId, false);
       if (kind.on) {
         for (const id of kind.kills) facts.push({ k: "dead", night, who: id });
-        const tail = kind.kills.length ? kind.kills.map(nm).join("、") : "无人上门";
-        text = `${n} 警戒：${tail}`;
+        const tail = kind.kills.length ? kind.kills.map(nm).join("、") + "来访，被我击中。" : "没有人来访。";
+        text = `${n}，我在家警戒。${tail}`;
       } else {
         text = `${n} 没有警戒`;
       }
@@ -234,9 +234,10 @@ export function describeDeath(death: DeathRecord, players: PlayerState[]): strin
     return `${who} 处刑 · ${role}${extra}`;
   }
   if (death.cleaned) {
-    const cause = death.cause === "veteran" ? "反杀" : "夜袭";
+    const cause = death.cause === "hunter" ? "被孤胆猎人警戒射中" : death.cause === "veteran" ? "反杀" : "夜袭";
     return `${who} ${cause} · 身份被抹去`;
   }
+  if (death.cause === "hunter") return who + "拜访" + seatOf(players, death.hostId) + "时被孤胆猎人射中身亡。";
   if (death.cause === "veteran") {
     return `${who} 反杀于${seatOf(players, death.hostId)} · ${role}`;
   }

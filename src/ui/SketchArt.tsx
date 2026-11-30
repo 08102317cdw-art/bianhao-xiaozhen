@@ -79,6 +79,14 @@ const caseMotifs = [
     <path d="m42 26 42 2-2 46-43-1zm7 9 28 2-1 15-28-1zm0 24 13 1m-13 5 12 1m9-5a3 3 0 1 0 6 0 3 3 0 0 0-6 0zM51 26V18m6 8v-6m6 7v-6m6 6v-7" />
     <path className="ink-mark" d="m51 44 4 0 3-5 4 9 4-6 3 3 4 0" />
   </>,
+  <><path className="ink-wash" d="m40 21 43-3 4 53-44 3z" /><path d="m40 21 43-3 4 53-44 3zM48 17v9m9-10v9m11-9v8m-17 13 24-2m-24 11 14-1" /><path className="ink-mark" d="m64 54 5 5 10-13" /></>,
+  <><path className="ink-wash" d="m34 46 25-23 30 23m-48-5v27h40V41m-29 26V49h13v18" /><path d="m34 46 25-23 30 23m-48-5v27h40V41m-29 26V49h13v18" /><path className="ink-mark" d="M82 17q-6 12 8 14-9 5-14-3-2-7 6-11z" /></>,
+  <><path className="ink-wash" d="m36 62 7-15 7 3-6 15zm11-23 7-13 5 4-5 13zm19 17 7-15 7 4-7 14zm12-21 6-12 6 4-6 12z" /><path d="m36 62 7-15 7 3-6 15zm11-23 7-13 5 4-5 13zm19 17 7-15 7 4-7 14zm12-21 6-12 6 4-6 12z" /><path className="ink-mark" d="m32 75 48-9" /></>,
+  <><path className="ink-wash" d="m35 30 41-9 14 17-4 21-42 12z" /><path d="m35 30 41-9 14 17-4 21-42 12zM44 37l7-2m6 10 20-5m-18 12 12-3" /><path className="ink-mark" d="m73 25 7-10 9 3" /></>,
+  <><path className="ink-wash" d="m32 68 2-43 23-2 1 43zm33-1 1-44 22 2 1 44zm-15-22 2 1m18 0 2 0" /><path d="m32 68 2-43 23-2 1 43zm33-1 1-44 22 2 1 44zm-15-22 2 1m18 0 2 0" /><path className="ink-mark" d="M40 17q20-10 39 0m-6-8 7 8-10 1" /></>,
+  <><path className="ink-wash" d="m38 70 16-39 14 39zm8-19 15 10m-17 3 16-11m-6-23V17m14 15q9-7 0-15m7 20q15-13 0-25" /><path d="m38 70 16-39 14 39zm8-19 15 10m-17 3 16-11m-6-23V17m14 15q9-7 0-15m7 20q15-13 0-25" /><path className="ink-mark" d="m39 73 41-1" /></>,
+  <><path className="ink-wash" d="m32 49 11-13 13 12m-20-4v17h16V44m12 5 13-13 14 12m-23-4v17h17V44" /><path d="m32 49 11-13 13 12m-20-4v17h16V44m12 5 13-13 14 12m-23-4v17h17V44" /><path className="ink-mark" d="M44 24v-6m-11 8-4-4m24 3 4-4m17-6q-4 10 8 12-8 3-11-3-2-5 3-9z" /></>,
+  <><path className="ink-wash" d="m24 30 77-14m-41 7 2 10m-10 0 23-4 13 13-3 22-33 6-9-12zm-6 11 36-7m-26 7 2 13m12-16 2 13" /><path d="m24 30 77-14m-41 7 2 10m-10 0 23-4 13 13-3 22-33 6-9-12zm-6 11 36-7m-26 7 2 13m12-16 2 13" /><path className="ink-mark" d="m53 59 25-4" /></>,
 ];
 
 const transitionMotifs = {

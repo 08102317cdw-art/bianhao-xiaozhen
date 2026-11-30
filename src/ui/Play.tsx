@@ -7,6 +7,7 @@ import {
   inquire, inquireBlock, setMark, spare, toJudgement,
 } from "../game/game.ts";
 import { focusAfterDeaths, shownIdentity, type SeatFace } from "../game/identity.ts";
+import { membershipLabel } from "../game/roles.ts";
 import { campaign } from "../game/scenarios.ts";
 import { formatWinRate, isCleanWin, recordLevelResult, victoryMessage, victoryRemark } from "../game/stats.ts";
 import type { GameState, Mark, PlayerState } from "../game/types.ts";
@@ -479,7 +480,7 @@ export function Play({
             <table className="match-roster">
               <thead><tr><th scope="col">角色</th><th scope="col">名额</th><th scope="col">已证实</th><th scope="col">仅自称</th></tr></thead>
               <tbody>{tallies.map((row) => <tr key={row.role} data-overflow={guidance && row.overflow}>
-                <th scope="row">{row.name}{guidance && row.overflow ? <small>超出名册</small> : null}</th>
+                <th scope="row">{row.name}<small className="roster-membership">{membershipLabel(row.role)}</small>{guidance && row.overflow ? <small>超出名册</small> : null}</th>
                 <td>{row.deck}</td><td>{row.confirmed}</td><td>{row.claims}</td>
               </tr>)}</tbody>
             </table>

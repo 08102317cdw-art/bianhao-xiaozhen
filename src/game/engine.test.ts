@@ -218,9 +218,9 @@ describe("night resolution", () => {
         "s2:1": { type: "kill", targets: ["s5"] },
       },
     }));
-    expect(game.truth.s1?.[0]?.text).toContain("城镇");
+    expect(game.truth.s1?.[0]?.text).toContain("善良");
     expect(game.truth.s3?.[0]?.text).toContain("不可疑");
-    expect(game.truth.s4?.[0]?.text).toContain("真实阵营：黑手党");
+    expect(game.truth.s4?.[0]?.text).toContain("真实阵营：邪恶");
   });
 
   it("masks the disguiser from inspector and sheriff but not from the confirmer", () => {
@@ -237,7 +237,7 @@ describe("night resolution", () => {
         "s5:2": { type: "confirm", targets: ["s2"] },
       },
     }));
-    expect(nightOne.truth.s1?.[0]?.text).toContain("城镇");
+    expect(nightOne.truth.s1?.[0]?.text).toContain("善良");
     expect(nightOne.truth.s3?.[0]?.text).toContain("不可疑");
     expect(nightOne.truth.s5?.[0]?.text).toContain("按兵未动");
     let game = dismissDawn(nightOne);
@@ -377,7 +377,7 @@ describe("night resolution", () => {
       seat("s3", "bystander"),
       seat("s4", "tracker"),
     ], { scripts: { "s2:1": { type: "kill", targets: ["s3"] }, "s4:1": { type: "track", targets: ["s1"] } } }));
-    expect(game.spoken.s1?.[0]?.text).toContain("黑手党");
+    expect(game.spoken.s1?.[0]?.text).toContain("邪恶");
     expect(game.spoken.s1?.[0]?.formatRole).toBe("inspector");
     expect(game.truth.s1?.[0]?.text).toContain("没有出门");
     expect(game.truth.s4?.[0]?.text).toContain("整夜未出门");

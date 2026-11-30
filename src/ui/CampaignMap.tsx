@@ -3,6 +3,7 @@ import { campaign, chapters, tutorial, type CampaignChapter } from "../game/scen
 import { clearedForProgress, type SaveData } from "../game/storage.ts";
 import type { GameState, Scenario } from "../game/types.ts";
 import { CaseSketch, CitySketch, InkDrawing } from "./SketchArt.tsx";
+import blizzardArt from "../assets/blizzard-lodge.jpg";
 import ringRoadArt from "../assets/ring-road.jpg";
 import "./campaign-map.css";
 
@@ -29,7 +30,7 @@ function ChapterCover({ chapter, completed, onOpen }: {
   const content = <>
     <span className="chapter-cover-paper" aria-hidden="true" />
     <span className="chapter-cover-city" aria-hidden="true">
-      {chapter.id === "ring-road" ? <img src={ringRoadArt} alt="" width={1536} height={1024} fetchPriority="high" /> : <CitySketch className="chapter-city-drawing" />}
+      <img src={chapter.id === "blizzard" ? blizzardArt : ringRoadArt} alt="" width={1536} height={1024} loading={expanded || chapter.number === 1 ? "eager" : "lazy"} />
     </span>
     <CoverText className="chapter-cover-copy">
       <span className="chapter-tab">第 {chapter.number} 章</span>
@@ -46,6 +47,14 @@ function ChapterCover({ chapter, completed, onOpen }: {
     {content}
     <span className="chapter-open-action">打开章节 <MapIcon name="open" /></span>
   </button>;
+}
+
+function SnowRoute() {
+  return <svg className="snow-route-survey" viewBox="0 0 240 560" preserveAspectRatio="none" fill="none">
+    {[0, 1, 2, 3, 4, 5].map((i) => <g key={i} transform={`translate(0 ${i * 106 - 38})`}>
+      <path d="M-5 82Q30 92 67 58T137 37Q172 42 193 13T255 1M-9 91Q31 104 70 67T140 45Q176 49 200 19T255 9M-8 100Q34 113 75 75T147 53Q182 57 207 27T255 17" />
+    </g>)}
+  </svg>;
 }
 
 function CaseRoute({ chapter, save, inProgress, onOpen }: {
@@ -66,8 +75,10 @@ function CaseRoute({ chapter, save, inProgress, onOpen }: {
   return (
     <section className="chapter-route" aria-label={`${chapter.title}关卡路线`} style={{ "--route-count": total } as CSSProperties}>
       <div className="route-landmarks" aria-hidden="true">
-        <CitySketch className="route-landmark route-landmark-first" />
-        <CitySketch className="route-landmark route-landmark-last" />
+        {chapter.id === "blizzard" ? <SnowRoute /> : <>
+          <CitySketch className="route-landmark route-landmark-first" />
+          <CitySketch className="route-landmark route-landmark-last" />
+        </>}
       </div>
       <svg className="route-line" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
         <polyline points={route} vectorEffect="non-scaling-stroke" />
@@ -119,7 +130,7 @@ export function CampaignMap({ save, continueMatch, chapter, onChapter, onContinu
         <button className="btn go campaign-resume" type="button" onClick={onContinue}>继续本局 <MapIcon name="open" /></button> : null}
     </div>
     <ChapterCover chapter={chapter} completed={save.completed} />
-    {!clearedForProgress(save, "tutorial") ? <p className="route-gate">
+    {chapter.number === 2 && !clearedForProgress(save, "c8") ? <p className="route-gate"><MapIcon name="lock" />通关 1-8「半句真话」后解锁首案</p> : chapter.number === 1 && !clearedForProgress(save, "tutorial") ? <p className="route-gate">
       <MapIcon name="lock" />通关<button type="button" onClick={() => onOpen(tutorial)}>教学</button>后解锁首案
     </p> : null}
     <CaseRoute chapter={chapter} save={save} inProgress={continueMatch?.scenario.id} onOpen={onOpen} />

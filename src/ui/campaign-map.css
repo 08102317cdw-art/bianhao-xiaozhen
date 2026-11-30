@@ -360,3 +360,8 @@
 }
 @keyframes campaign-out { to { opacity: 0; transform: translateY(-6px); } }
 @keyframes campaign-in { from { opacity: 0; transform: translateY(11px); } }
+
+.snow-route-survey { width: 100%; height: 100%; stroke: #9da98b; opacity: .28; stroke-width: .65; }
+.briefing-subgroup > small { display: block; margin: 3px 0 5px; opacity: .82; }
+
+.roster-membership { display: block; font-size: .72em; font-weight: 400; }

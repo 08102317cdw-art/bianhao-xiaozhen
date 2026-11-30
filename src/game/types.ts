@@ -1,6 +1,9 @@
 export type Faction = "town" | "neutral" | "evil";
 
 export type RoleId =
+  | "hunter"
+  | "registrar"
+  | "pathfinder"
   | "watcher"
   | "doctor"
   | "inspector"
@@ -44,7 +47,7 @@ export type IntentType =
   | "consig"
   | "disguise";
 
-export type DeathCause = "night-kill" | "veteran" | "bodyguard" | "execution";
+export type DeathCause = "night-kill" | "hunter" | "veteran" | "bodyguard" | "execution";
 
 export type KillOutcome = "stopped" | "none" | "died";
 

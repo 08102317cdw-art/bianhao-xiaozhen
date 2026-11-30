@@ -11,6 +11,18 @@ export interface RoleDef {
 }
 
 export const ROLES: Record<RoleId, RoleDef> = {
+  hunter: {
+    id: "hunter", name: "孤胆猎人", faction: "neutral", timing: "每个偶数夜",
+    blurb: "每个偶数夜在家警戒，射击当晚所有来访者。", testimony: "第2夜，我在家警戒。", fake: "枪声和来访者的死因可以核对。",
+  },
+  registrar: {
+    id: "registrar", name: "驻站登记员", faction: "town", timing: "仅第1夜",
+    blurb: "首夜上门登记一人，查明其真实角色。此后留在站内。", testimony: "第1夜，我核对了一人的真实身份。", fake: "第二夜起没有新的登记结果。",
+  },
+  pathfinder: {
+    id: "pathfinder", name: "雪迹向导", faction: "town", timing: "每个偶数夜",
+    blurb: "偶数夜跟踪一人，查清对方去了哪些住处。奇数夜留在家里。", testimony: "第2夜，我跟随一人，记下了去向。", fake: "奇数夜声称跟踪到足迹的口供有误。",
+  },
   watcher: {
     id: "watcher",
     name: "观察者",
@@ -33,7 +45,7 @@ export const ROLES: Record<RoleId, RoleDef> = {
     id: "inspector",
     name: "线人",
     faction: "town",
-    blurb: "每晚查一人的阵营：城镇、中立、黑手党。教父和伪装者显示为城镇。",
+    blurb: "每晚查一人的大阵营：善良、中立或邪恶。教父和伪装者显示为善良。",
     timing: "夜间",
     testimony: "第N夜 查X号：阵营",
     fake: "假线人会编阵营。",
@@ -132,7 +144,7 @@ export const ROLES: Record<RoleId, RoleDef> = {
     id: "scrambler",
     name: "欺诈者",
     faction: "neutral",
-    blurb: "不出门。问询时自称线人，并把城镇和黑手党对调。",
+    blurb: "不出门。问询时自称线人，并把善良和邪恶对调。",
     timing: "无出门",
     testimony: "口头是线人口供",
     fake: "把他的判读再翻一次即还原。",
@@ -214,6 +226,9 @@ export const ROLE_ORDER: RoleId[] = [
   "swapper",
   "journalist",
   "bystander",
+  "registrar",
+  "pathfinder",
+  "hunter",
   "veteran",
   "bounty",
   "scrambler",
@@ -246,7 +261,7 @@ export function roleClaim(role: RoleId, claimed?: RoleId): RoleId {
 export function staysHome(role: RoleId, leadsAttack = false): boolean {
   if (leadsAttack) return false;
   return role === "bystander" || role === "scapegoat" || role === "scrambler"
-    || role === "mafioso" || role === "godfather" || role === "veteran";
+    || role === "mafioso" || role === "godfather" || role === "veteran" || role === "hunter";
 }
 
 export function apparentFactionOfRole(role: RoleId, leadsAttack = false): Faction {
@@ -257,7 +272,7 @@ export function apparentFactionOfRole(role: RoleId, leadsAttack = false): Factio
 export function apparentSuspiciousOfRole(role: RoleId, leadsAttack = false): boolean {
   if (leadsAttack || role === "disguiser") return false;
   if (ROLES[role].faction === "evil") return true;
-  return role === "veteran" || role === "bounty" || role === "scrambler" || role === "scapegoat";
+  return role === "hunter" || role === "veteran" || role === "bounty" || role === "scrambler" || role === "scapegoat";
 }
 
 export function flipFaction(faction: Faction): Faction {
@@ -267,9 +282,33 @@ export function flipFaction(faction: Faction): Faction {
 }
 
 export function factionLabel(faction: Faction): string {
-  if (faction === "town") return "城镇";
+  if (faction === "town") return "善良";
   if (faction === "neutral") return "中立";
-  return "黑手党";
+  return "邪恶";
+}
+
+// "town" remains the saved-game identifier for the good alignment.
+export const AFFILIATIONS = {
+  residents: { parent: "town", name: "城镇" },
+  rescue: { parent: "town", name: "山地搜救队" },
+  independent: { parent: "neutral", name: "独立人士" },
+  mafia: { parent: "evil", name: "黑手党" },
+} as const satisfies Record<string, { parent: Faction; name: string }>;
+
+export type Affiliation = keyof typeof AFFILIATIONS;
+
+export function affiliationOfRole(role: RoleId): Affiliation {
+  if (role === "registrar" || role === "pathfinder") return "rescue";
+  switch (factionOfRole(role)) {
+    case "town": return "residents";
+    case "neutral": return "independent";
+    case "evil": return "mafia";
+  }
+}
+
+export function membershipLabel(role: RoleId): string {
+  const group = AFFILIATIONS[affiliationOfRole(role)];
+  return factionLabel(group.parent) + " · " + group.name;
 }
 
 export const INFO_ROLES: ReadonlySet<RoleId> = new Set([

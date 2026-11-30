@@ -3,7 +3,7 @@ import { flushSync } from "react-dom";
 import { createGame } from "./game/game.ts";
 import { RULES } from "./game/rules.ts";
 import { ROLE_GUIDE } from "./game/role-guide.ts";
-import { factionLabel, factionOfRole, roleDef, roleName, ROLE_ORDER } from "./game/roles.ts";
+import { AFFILIATIONS, affiliationOfRole, membershipLabel, factionLabel, factionOfRole, roleDef, roleName, ROLE_ORDER } from "./game/roles.ts";
 import { campaign, chapters, tutorial } from "./game/scenarios.ts";
 import { customCaseError, defaultCustomCase, type CustomCaseDraft } from "./game/skirmish.ts";
 import { loadSave, saveWithMatch, writeSave, type SaveData } from "./game/storage.ts";
@@ -204,7 +204,7 @@ export default function App() {
           <div className={`role-folio is-${activeRole.faction}`}>
             <div className="role-folio-emblem" aria-hidden="true"><RoleGlyph role={activeRole.id} /></div>
             <dl className="role-folio-details">
-              <div><dt>阵营</dt><dd>{factionLabel(activeRole.faction)}</dd></div>
+              <div><dt>阵营</dt><dd>{membershipLabel(activeRole.id)}</dd></div>
               <div><dt>发动时机</dt><dd>{activeRole.timing}</dd></div>
               <div><dt>能力</dt><dd>{activeRole.blurb}</dd></div>
               <div><dt>口供示例</dt><dd>{roleGuide?.example ?? activeRole.testimony}</dd></div>
@@ -322,7 +322,7 @@ function CodexScreen({ save, onOpenRole, onOpenRule, onResume }: {
             {ROLE_ORDER.filter((id) => factionOfRole(id) === faction).map((id) => (
               <button key={id} type="button" className="codex-entry" onClick={() => onOpenRole(id)}>
                 <span className="codex-icon"><RoleGlyph role={id} /></span>
-                <span className="codex-role-text"><strong>{roleName(id)}</strong><small>{roleDef(id).timing}</small></span>
+                <span className="codex-role-text"><strong>{roleName(id)}</strong><small>{AFFILIATIONS[affiliationOfRole(id)].name} · {roleDef(id).timing}</small></span>
               </button>
             ))}
           </div>
