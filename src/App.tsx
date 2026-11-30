@@ -8,6 +8,8 @@ import { loadSave, writeSave, type SaveData } from "./game/storage.ts";
 import type { Faction, GameState, RoleId, Scenario } from "./game/types.ts";
 import { Play } from "./ui/Play.tsx";
 import { RoleCard, RoleGlyph } from "./ui/glyphs.tsx";
+import { AudioToggle } from "./ui/AudioToggle.tsx";
+import { readSoundPreference, TownAudio, writeSoundPreference } from "./audio.ts";
 import townMap from "./assets/town-map.jpg";
 import stageArt from "./assets/stage-art.jpg";
 import "./ui/shell.css";
@@ -29,10 +31,37 @@ export default function App() {
   const [ruleId, setRuleId] = useState<string | null>(null);
   const [playKey, setPlayKey] = useState(0);
   const [seedText, setSeedText] = useState("1024");
+  const [soundEnabled, setSoundEnabled] = useState(readSoundPreference);
+  const [audio] = useState(() => new TownAudio(soundEnabled));
 
   useEffect(() => {
     writeSave(save);
   }, [save]);
+
+  useEffect(() => {
+    const activate = () => audio.activate();
+    const visibilityChanged = () => audio.setVisible(!document.hidden);
+    window.addEventListener("click", activate);
+    document.addEventListener("visibilitychange", visibilityChanged);
+    return () => {
+      window.removeEventListener("click", activate);
+      document.removeEventListener("visibilitychange", visibilityChanged);
+      audio.dispose();
+    };
+  }, [audio]);
+
+  useEffect(() => {
+    audio.setScene(route.name === "game" ? "match" : "town");
+  }, [audio, route.name]);
+
+  function toggleSound() {
+    const enabled = !soundEnabled;
+    audio.setEnabled(enabled);
+    writeSoundPreference(enabled);
+    setSoundEnabled(enabled);
+  }
+
+  const soundControl = <AudioToggle enabled={soundEnabled} onToggle={toggleSound} />;
 
   function remember(game: GameState, firstNight = false) {
     setSave((current) => ({
@@ -66,6 +95,8 @@ export default function App() {
         <Play
           key={playKey}
           game={route.game}
+          audio={audio}
+          soundControl={soundControl}
           showOpening={route.firstNight ?? false}
           onChange={remember}
           onPause={() => {
@@ -89,7 +120,7 @@ export default function App() {
         />
       ) : (
         <>
-          <ShellNav tab={tab} onTab={setTab} onResume={continueMatch ? resume : undefined} />
+          <ShellNav tab={tab} onTab={setTab} onResume={continueMatch ? resume : undefined} soundControl={soundControl} />
           {tab === "map" ? (
             <MapScreen
               save={save}
@@ -141,7 +172,7 @@ export default function App() {
   );
 }
 
-function ShellNav({ tab, onTab, onResume }: { tab: Tab; onTab: (tab: Tab) => void; onResume?: () => void }) {
+function ShellNav({ tab, onTab, onResume, soundControl }: { tab: Tab; onTab: (tab: Tab) => void; onResume?: () => void; soundControl: ReactNode }) {
   return (
     <header className="shell-nav">
       <div className="shell-width shell-nav-inner">
@@ -153,6 +184,7 @@ function ShellNav({ tab, onTab, onResume }: { tab: Tab; onTab: (tab: Tab) => voi
           <button type="button" aria-pressed={tab === "map"} onClick={() => onTab("map")}>关卡</button>
           <button type="button" aria-pressed={tab === "codex"} onClick={() => onTab("codex")}>图鉴</button>
           {tab === "codex" && onResume ? <button type="button" onClick={onResume}>继续本局</button> : null}
+          {soundControl}
         </nav>
       </div>
     </header>
