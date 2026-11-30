@@ -69,7 +69,7 @@ export default function App() {
   }, [audio]);
 
   useEffect(() => {
-    audio.setScene(route.name === "game" ? "match" : "town");
+    if (route.name !== "game") audio.setScene("town");
   }, [audio, route.name]);
 
   function changeVolumes(next: AudioVolumes) {

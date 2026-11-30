@@ -1,7 +1,8 @@
-import { renderTownScore, type SoundScene } from "./score.ts";
+import { renderTownScore, type SoundScene as OriginalSoundScene } from "./score.ts";
 import { playSting, type Sting } from "./stings.ts";
 import { makeInteractionSample, type InteractionCue } from "./interaction-audio.ts";
 
+export type SoundScene = OriginalSoundScene | "night" | "win";
 export type SoundCue = "file" | "night" | "attack" | "dawn" | "seal" | Sting;
 export type AudioVolumes = { music: number; effects: number };
 
@@ -11,6 +12,12 @@ const quietMusicLevel = 0.16;
 const effectsLevel = 0.46;
 type FileCue = Exclude<SoundCue, Sting>;
 const effectLevels: Record<FileCue, number> = { file: 0.9, night: 0.8, attack: 0.62, dawn: 0.78, seal: 0.58 };
+const musicFiles: Record<SoundScene, string> = {
+  town: new URL("./assets/audio/case-files.mp3", import.meta.url).href,
+  match: new URL("./assets/audio/cross-examination.mp3", import.meta.url).href,
+  night: new URL("./assets/audio/night-stakeout.mp3", import.meta.url).href,
+  win: new URL("./assets/audio/case-closed.mp3", import.meta.url).href,
+};
 const effects: Record<FileCue, string> = {
   file: new URL("./assets/audio/file-card.mp3", import.meta.url).href,
   night: new URL("./assets/audio/night-signal.mp3", import.meta.url).href,
@@ -76,8 +83,7 @@ export class TownAudio {
   #music: GainNode | null = null;
   #effects: GainNode | null = null;
   #buffers = new Map<string, Promise<AudioBuffer>>();
-  #scores = new Map<SoundScene, Promise<AudioBuffer>>();
-  #loops = new Map<SoundScene, AudioBuffer>();
+  #fallbackScores = new Map<OriginalSoundScene, Promise<AudioBuffer>>();
   #interactions = new Map<InteractionCue, AudioBuffer>();
   #interactionTimes = new Map<InteractionCue, number>();
   #scene: SoundScene = "town";
@@ -86,6 +92,7 @@ export class TownAudio {
   #loadedEffects = false;
   #active: MusicTrack | null = null;
   #loadingScene: SoundScene | null = null;
+  #finishedWin = false;
   #request = 0;
 
   constructor(volumes: AudioVolumes) {
@@ -122,6 +129,7 @@ export class TownAudio {
   setScene(scene: SoundScene) {
     if (this.#scene === scene) return;
     this.#scene = scene;
+    this.#finishedWin = false;
     if (scene === "town") this.setDucked(false);
     this.#request++;
     this.#loadingScene = null;
@@ -201,8 +209,8 @@ export class TownAudio {
     this.#loadingScene = null;
     this.#loadedEffects = false;
     this.#buffers.clear();
-    this.#scores.clear();
-    this.#loops.clear();
+    this.#fallbackScores.clear();
+    this.#finishedWin = false;
     this.#interactions.clear();
     this.#interactionTimes.clear();
   }
@@ -261,30 +269,38 @@ export class TownAudio {
     return pending;
   }
 
+  #musicBuffer(scene: SoundScene, context: AudioContext) {
+    return this.#buffer(musicFiles[scene], context).catch((failure: unknown) => {
+      if (scene === "win" || !window.OfflineAudioContext || context !== this.#context) throw failure;
+      const originalScene = scene === "town" ? "town" : "match";
+      const fallback = this.#fallbackScores.get(originalScene);
+      if (fallback) return fallback;
+      const render = renderTownScore(originalScene).then((buffer) => softenedLoop(context, buffer));
+      this.#fallbackScores.set(originalScene, render);
+      return render;
+    });
+  }
+
   #syncMusic() {
     const context = this.#context;
     const output = this.#music;
     const scene = this.#scene;
-    if (!context || !output || !window.OfflineAudioContext || context.state !== "running" || !this.#volumes.music || document.hidden || this.#active?.scene === scene || this.#loadingScene === scene) return;
+    if (!context || !output || context.state !== "running" || !this.#volumes.music || document.hidden) return;
+    if (this.#active?.scene === scene || this.#loadingScene === scene || (scene === "win" && this.#finishedWin)) return;
+    if (scene === "night") void this.#buffer(musicFiles.match, context).catch(() => {});
+    if (scene === "match") {
+      void this.#buffer(musicFiles.night, context).catch(() => {});
+      void this.#buffer(musicFiles.win, context).catch(() => {});
+    }
     const request = ++this.#request;
     this.#loadingScene = scene;
-    let score = this.#scores.get(scene);
-    if (!score) {
-      score = renderTownScore(scene);
-      this.#scores.set(scene, score);
-      void score.catch(() => {
-        if (this.#scores.get(scene) === score) this.#scores.delete(scene);
-      });
-    }
-    void score.then((original) => {
+    void this.#musicBuffer(scene, context).then((buffer) => {
       if (request !== this.#request || this.#context !== context || !this.#volumes.music || document.hidden) return;
-      const buffer = this.#loops.get(scene) ?? softenedLoop(context, original);
-      this.#loops.set(scene, buffer);
       const source = context.createBufferSource();
       const gain = context.createGain();
       const now = context.currentTime;
       source.buffer = buffer;
-      source.loop = true;
+      source.loop = scene !== "win";
       gain.gain.value = 0;
       source.connect(gain).connect(output);
       source.start();
@@ -296,6 +312,16 @@ export class TownAudio {
         previous.source.stop(now + 0.7);
       }
       this.#active = { scene, source, gain };
+      if (scene === "win") {
+        source.onended = () => {
+          source.disconnect();
+          gain.disconnect();
+          if (this.#active?.source === source) {
+            this.#active = null;
+            this.#finishedWin = true;
+          }
+        };
+      }
     }).catch(() => {}).finally(() => {
       if (request === this.#request) this.#loadingScene = null;
     });
