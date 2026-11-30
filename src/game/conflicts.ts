@@ -38,8 +38,8 @@ export function ironFacts(state: GameState): Fact[] {
     if (death.cleaned && death.cause === "night-kill") {
       facts.push({ k: "killOutcome", night: death.night, who: death.playerId, outcome: "died" });
     }
-    if (death.cause === "veteran" && death.hostId) {
-      facts.push({ k: "role", who: death.hostId, role: "veteran" });
+    if ((death.cause === "hunter" || death.cause === "veteran") && death.hostId) {
+      facts.push({ k: "role", who: death.hostId, role: death.cause });
       facts.push({ k: "trueFaction", who: death.hostId, faction: "neutral" });
     }
     if (death.cause === "bodyguard" && death.role) {
@@ -285,7 +285,7 @@ export function findTensions(bundles: Bundle[], nameOf: (id: string) => string):
       items.push({
         id: `tension:${who}`,
         title: nameOf(who),
-        reason: `有记录把${nameOf(who)}判读为${label(a)}，也有记录认定其真实阵营是${label(t)}。若两边都诚实，这符合堂主或易容人的规则；也可能有一份口供在撒谎。`,
+        reason: `有记录把${nameOf(who)}判读为${label(a)}，也有记录认定其真实阵营是${label(t)}。若两边都诚实，这符合教父或伪装者的规则；也可能有一份口供在撒谎。`,
       });
     }
   }
@@ -293,9 +293,9 @@ export function findTensions(bundles: Bundle[], nameOf: (id: string) => string):
 }
 
 function label(faction: string): string {
-  if (faction === "town") return "城镇";
+  if (faction === "town") return "善良";
   if (faction === "neutral") return "中立";
-  return "黑手党";
+  return "邪恶";
 }
 
 export interface TallyRow {

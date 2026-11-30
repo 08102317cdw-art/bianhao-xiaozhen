@@ -1,4 +1,4 @@
-import { factionLabel, factionOfRole, roleName, ROLE_ORDER } from "../game/roles.ts";
+import { AFFILIATIONS, affiliationOfRole, factionLabel, factionOfRole, roleName, ROLE_ORDER } from "../game/roles.ts";
 import { createCustomCase, customCaseError, customCaseLimits, defaultCustomCase, type CustomCaseDraft } from "../game/skirmish.ts";
 import type { Faction, RoleId, Scenario } from "../game/types.ts";
 
@@ -39,7 +39,7 @@ export function CustomCase({ draft, onChange, onReview }: {
             <div className="case-editor-row" key={index}>
               <select aria-label={`名册第 ${index + 1} 项角色`} value={role} onChange={(event) => setRoles(draft.roles.map((entry, at) => at === index ? event.target.value as RoleId : entry))}>
                 {availableRoles.map((group) => <optgroup label={factionLabel(group.faction)} key={group.faction}>
-                  {group.roles.map((entry) => <option key={entry} value={entry}>{roleName(entry)}</option>)}
+                  {group.roles.map((entry) => <option key={entry} value={entry}>{roleName(entry)} · {AFFILIATIONS[affiliationOfRole(entry)].name}</option>)}
                 </optgroup>)}
               </select>
               <button type="button" className="case-editor-remove" aria-label={`移除第 ${index + 1} 项角色`} disabled={draft.roles.length <= customCaseLimits.min} onClick={() => setRoles(draft.roles.filter((_, at) => at !== index))}>×</button>

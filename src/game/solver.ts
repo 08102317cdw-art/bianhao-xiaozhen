@@ -25,24 +25,41 @@ export function solveEvils(state: GameState): Solution[] {
     if (index < 0) return [];
     pool.splice(index, 1);
   }
-  const open = players.filter((p) => !fixed.has(p.id)).map((p) => p.id);
+  const quantities = new Map<RoleId, number>();
+  for (const role of pool) quantities.set(role, (quantities.get(role) ?? 0) + 1);
+  const candidates = players.filter((p) => !fixed.has(p.id)).map((person) => ({
+    id: person.id,
+    roles: [...quantities.keys()].filter((role) => {
+      if (!person.testimonyNight) return true;
+      if (person.claim === "bystander") return role === "bystander";
+      if (role === "scrambler") return person.claim === "inspector";
+      return role === person.claim || factionOfRole(role) === "evil";
+    }),
+  })).sort((a, b) => a.roles.length - b.roles.length);
+  const assignment = new Map(fixed);
   const found: Solution[] = [];
   const seen = new Set<string>();
-  for (const perm of permutations(pool)) {
-    const assignment = new Map(fixed);
-    open.forEach((id, index) => assignment.set(id, perm[index]!));
-    if (rejectionReason(state, assignment)) continue;
-    const evils = players
-      .filter((p) => factionOfRole(assignment.get(p.id)!) === "evil")
-      .map((p) => p.id)
-      .sort();
+  function visit(index: number) {
+    const seat = candidates[index];
+    if (seat) {
+      for (const role of seat.roles) {
+        const left = quantities.get(role)!;
+        if (!left) continue;
+        quantities.set(role, left - 1);
+        assignment.set(seat.id, role);
+        visit(index + 1);
+        assignment.delete(seat.id);
+        quantities.set(role, left);
+      }
+      return;
+    }
+    const evils = players.filter((p) => factionOfRole(assignment.get(p.id)!) === "evil").map((p) => p.id).sort();
     const key = evils.join(",");
-    if (seen.has(key)) continue;
+    if (seen.has(key) || rejectionReason(state, assignment)) return;
     seen.add(key);
-    const record: Record<string, RoleId> = {};
-    for (const [id, role] of assignment) record[id] = role;
-    found.push({ evils, assignment: record });
+    found.push({ evils, assignment: Object.fromEntries(assignment) });
   }
+  visit(0);
   return found;
 }
 
@@ -117,7 +134,7 @@ function hypothesisFacts(state: GameState, assignment: Map<string, RoleId>, kill
       const leads = killers.get(archive.night) === player.id;
       facts.push({ k: "appFaction", night: archive.night, who: player.id, faction: apparentFactionOfRole(role, leads) });
       facts.push({ k: "appSus", night: archive.night, who: player.id, suspicious: apparentSuspiciousOfRole(role, leads) });
-      if (staysHome(role, leads)) {
+      if (staysHome(role, leads) || (!leads && ((role === "registrar" && archive.night !== 1) || (role === "pathfinder" && archive.night % 2 !== 0)))) {
         facts.push({ k: "visits", night: archive.night, who: player.id, tos: [] });
       }
     }
@@ -137,7 +154,7 @@ function hypothesisFacts(state: GameState, assignment: Map<string, RoleId>, kill
           facts.push({ k: "visits", night: archive.night, who: killer, tos: [destination] });
         }
       }
-      if (death.cause === "veteran" && death.hostId) {
+      if ((death.cause === "hunter" || death.cause === "veteran") && death.hostId) {
         facts.push({ k: "visits", night: archive.night, who: death.playerId, tos: [death.hostId] });
       }
       if (death.cleaned) {
@@ -193,14 +210,4 @@ function* killerPaths(state: GameState, assignment: Map<string, RoleId>, index =
     yield* killerPaths(state, assignment, index + 1, candidate, path);
   }
   path.delete(archive.night);
-}
-
-function permutations<T>(items: T[]): T[][] {
-  if (items.length <= 1) return [items];
-  const out: T[][] = [];
-  for (let i = 0; i < items.length; i++) {
-    const rest = [...items.slice(0, i), ...items.slice(i + 1)];
-    for (const perm of permutations(rest)) out.push([items[i]!, ...perm]);
-  }
-  return out;
 }

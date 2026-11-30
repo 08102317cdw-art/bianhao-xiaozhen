@@ -1,3 +1,4 @@
+import { blizzardCases } from "./blizzard.ts";
 import type { Scenario } from "./types.ts";
 
 export const tutorial: Scenario = {
@@ -110,7 +111,7 @@ const ringRoadCases: Scenario[] = [
     subtitle: "教父不像黑手党",
     inquiriesPerDay: 4,
     seed: 23,
-    briefing: `教父在线人眼里是城镇，赏金猎人仍能看出黑手党。`,
+    briefing: `教父在线人的查验中显示为善良，赏金猎人的契约仍能查出邪恶。`,
     players: [
       { id: "s1", seat: 1, name: "罗盏", role: "inspector" },
       { id: "s2", seat: 2, name: "郑闻", role: "sheriff" },
@@ -276,6 +277,7 @@ export interface CampaignChapter {
 
 export const chapters: CampaignChapter[] = [
   { id: "ring-road", number: 1, title: "环线疑案", district: "环线老城区", scenarios: ringRoadCases },
+  { id: "blizzard", number: 2, title: "暴雪山庄", district: "北岭 · 封山搜救站", scenarios: blizzardCases },
 ];
 
 export const campaign = chapters.flatMap((chapter) => chapter.scenarios);

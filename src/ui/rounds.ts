@@ -10,6 +10,7 @@ export function nightNotices(deaths: DeathRecord[], players: PlayerState[]) {
     const targetSeat = byId.get(death.guardedId ?? death.hostId ?? "")?.seat;
     const cause = death.cause === "bodyguard"
       ? (targetSeat ? `为 ${targetSeat} 号挡刀时身亡。` : "保护他人时挡刀身亡。")
+      : death.cause === "hunter" ? `拜访${targetSeat ? " " + targetSeat + " 号" : "猎人"}时被孤胆猎人射中，身亡。`
       : death.cause === "veteran"
         ? (!death.cleaned && targetSeat ? `访问 ${targetSeat} 号时遭到反杀。` : "夜间访问时遭到反杀。")
         : "遭到黑手党夜袭，身亡。";

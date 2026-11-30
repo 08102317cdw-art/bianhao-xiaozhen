@@ -4,8 +4,8 @@ import type { RoleId, Scenario, ScenarioPlayer } from "./types.ts";
 
 const NAMES = ["沈照", "周晚棠", "许三槐", "林溪", "顾长石", "叶知秋", "曹小满", "方砚", "韩灯", "裴渡", "宋迟", "吴麦", "冯桥", "白露衡", "罗盏", "郑闻", "何夕", "陈朴", "苏晚", "江澄", "秦纸", "孟归", "陆沉香", "丁禾", "高桥", "尹霜"];
 
-const TOWN: RoleId[] = ["watcher", "doctor", "inspector", "tracker", "sheriff", "medium", "bodyguard", "confirmer", "swapper", "journalist", "bystander"];
-const NEUTRAL: RoleId[] = ["veteran", "bounty", "scrambler", "scapegoat"];
+const TOWN: RoleId[] = ["watcher", "doctor", "inspector", "tracker", "sheriff", "medium", "bodyguard", "confirmer", "swapper", "journalist", "bystander", "registrar", "pathfinder"];
+const NEUTRAL: RoleId[] = ["hunter", "veteran", "bounty", "scrambler", "scapegoat"];
 const EXTRA_EVIL: RoleId[] = ["mafioso", "janitor", "consigliere", "consort", "disguiser"];
 
 export interface CustomCaseDraft {
@@ -15,7 +15,7 @@ export interface CustomCaseDraft {
   roles: RoleId[];
 }
 
-export const customCaseLimits = { min: 4, max: 12 } as const;
+export const customCaseLimits = { min: 4, max: 16 } as const;
 
 export function defaultCustomCase(seed = 1024): CustomCaseDraft {
   const scenario = createSkirmish(seed);
@@ -24,10 +24,10 @@ export function defaultCustomCase(seed = 1024): CustomCaseDraft {
 
 export function customCaseError(draft: CustomCaseDraft): string {
   const { roles, inquiries, seed } = draft;
-  if (roles.length < customCaseLimits.min || roles.length > customCaseLimits.max) return "名册需要 4 至 12 名角色。";
+  if (roles.length < customCaseLimits.min || roles.length > customCaseLimits.max) return "名册需要 4 至 16 名角色。";
   const evil = roles.filter((role) => factionOfRole(role) === "evil").length;
   if (!evil) return "至少加入一名黑手党角色。";
-  if (!roles.some((role) => factionOfRole(role) === "town")) return "至少加入一名城镇角色。";
+  if (!roles.some((role) => factionOfRole(role) === "town")) return "至少加入一名善良角色。";
   if (evil * 2 >= roles.length) return "黑手党人数须少于其余角色总数。";
   if (!/^\d{1,9}$/.test(seed)) return "请输入 1 至 9 位数字作为种子。";
   if (!Number.isInteger(inquiries) || inquiries < 1 || inquiries > roles.length) return "请选择有效的每日问询次数。";
