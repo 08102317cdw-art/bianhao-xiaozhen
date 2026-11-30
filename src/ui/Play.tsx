@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import type { TownAudio } from "../audio.ts";
 import { deckTallies, findConflicts, publicBundles } from "../game/conflicts.ts";
 import { effectCue, latestExecutionFaction } from "../game/cues.ts";
@@ -6,7 +6,7 @@ import {
   acknowledgeCoach, acknowledgeReveal, dismissDawn, execute, executeBlock,
   inquire, inquireBlock, setMark, spare, toJudgement,
 } from "../game/game.ts";
-import { shownIdentity, type SeatFace } from "../game/identity.ts";
+import { focusAfterDeaths, shownIdentity, type SeatFace } from "../game/identity.ts";
 import { campaign } from "../game/scenarios.ts";
 import { formatWinRate, isCleanWin, recordLevelResult, victoryMessage, victoryRemark } from "../game/stats.ts";
 import type { GameState, Mark, PlayerState } from "../game/types.ts";
@@ -57,7 +57,7 @@ export function Play({
   onNext: { label: string; run: () => void } | null;
   showOpening: boolean;
 }) {
-  const [focus, setFocus] = useState(game.players.find((player) => player.alive)?.id ?? "");
+  const [focus, setFocus] = useState(() => focusAfterDeaths(game.players));
   const [over, setOver] = useState(false);
   const [ghost, setGhost] = useState<{ id: string; x: number; y: number } | null>(null);
   const [cutscene, setCutscene] = useState<Cutscene | null>(showOpening ? "deal" : null);
@@ -73,7 +73,7 @@ export function Play({
   const lastCue = useRef("");
   const heardEntries = useRef(game.log.length);
   const isDawn = game.modal === "dawn";
-  const focusPlayer = isDawn ? undefined : game.players.find((player) => player.id === focus) ?? game.players[0];
+  const focusPlayer = cutscene ? undefined : game.players.find((player) => player.id === focus) ?? game.players[0];
   const review = reviewing && game.modal === "end";
   const night = game.nightsResolved;
   const notices = useMemo(() => nightNotices(game.deaths, game.players), [game.deaths, game.players]);
@@ -108,6 +108,22 @@ export function Play({
     const seat = `${focusPlayer.seat}号`;
     return item.leftTitle.startsWith(seat) || item.rightTitle.startsWith(seat);
   }).slice(0, 2) : [];
+
+  const publishedDeath = focusAfterDeaths(game.players);
+  const seenDeath = useRef(publishedDeath);
+  useEffect(() => {
+    if (!publishedDeath || publishedDeath === seenDeath.current) return;
+    const person = game.players.find((item) => item.id === publishedDeath);
+    if (!person || person.alive) return;
+    seenDeath.current = publishedDeath;
+    setFocus(publishedDeath);
+  }, [game.players, publishedDeath]);
+
+  useEffect(() => {
+    const person = game.players.find((item) => item.id === focus);
+    if (!person || person.alive || cutscene) return;
+    board.current?.querySelector(`[data-seat="${person.seat}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [focus, cutscene, game.players]);
 
   useEffect(() => {
     audio.setDucked(!!cutscene || isDawn || game.modal === "reveal" || game.modal === "end");
@@ -259,11 +275,19 @@ export function Play({
       <aside className="rail rail-left" aria-label="左侧座位" inert={blocked}><div className="seat-list">{left.map(renderSeat)}</div></aside>
       <main className={over ? "center drop hot" : "center drop"} data-drop="true" inert={blocked}>
         <header className="flow-head">
-          <div className="flow-heading"><span className="flow-heading-icon"><BoardSymbol name="note" /></span><div><h2>流程记录</h2><p>{selected && focusPlayer ? `${focusPlayer.seat} 号 · ${selected.role === "unknown" ? "身份待查" : selected.label}` : "选择座位查看"}</p></div></div>
+          {focusPlayer && selected && !focusPlayer.alive ? (
+            <div className="flow-identity">
+              <RoleCard faction={selected.faction} role={selected.role} seat={focusPlayer.seat} dead cross={focusPlayer.died?.cause === "execution" ? "x" : "slash"} label={selected.role === "unknown" ? undefined : selected.label} />
+              <h2>{focusPlayer.seat} 号 · {selected.role === "unknown" ? "身份未明" : selected.label}</h2>
+            </div>
+          ) : (
+            <div className="flow-heading"><span className="flow-heading-icon"><BoardSymbol name="note" /></span><div><h2>流程记录</h2><p>{selected && focusPlayer ? `${focusPlayer.seat} 号 · ${selected.role === "unknown" ? "身份待查" : selected.label}` : "选择座位查看"}</p></div></div>
+          )}
           {canDrag || review ? <div className="flow-tools">
             <button className="btn ghost" type="button" onClick={() => setRosterOpen(true)}>名册</button>
             {canDrag && focusPlayer ? <button className="btn ghost" type="button" onClick={() => setMarkedSeat(focusPlayer)}>标记</button> : null}
           </div> : null}
+          {focusPlayer && !focusPlayer.alive ? <p className="flow-identity-cause">{deathCaption(focusPlayer, notices)}</p> : null}
         </header>
         {review ? <p className="coach-line">复盘中。座位显示真实身份，夜里死了谁、白天问过什么，都留在记录里。</p> : null}
         {step && game.status === "playing" && !game.modal ? <p className="coach-line">{step.body}</p> : null}
@@ -390,20 +414,26 @@ export function Play({
         </div>
       ) : null}
       {game.modal === "end" && !cutscene && !review && game.status === "won" && levelRecord ? (
-        <VictoryScreen
+        <Settlement
+          title="找出黑手党"
+          message={victoryMessage(cleanWin)}
           record={levelRecord}
-          clean={cleanWin}
-          onRestart={onRestart}
-          onReview={() => setReviewing(true)}
-          onExit={onExit}
+          remark={victoryRemark(levelRecord, cleanWin)}
+          actions={<>
+            <button className="btn go settlement-primary" type="button" onClick={onRestart}>重玩本关</button>
+            <div className="sheet-actions">
+              <button className="btn ghost" type="button" onClick={() => setReviewing(true)}>复盘</button>
+              <button className="btn ghost" type="button" autoFocus onClick={onExit}>退出</button>
+            </div>
+          </>}
         />
       ) : null}
       {game.modal === "end" && !cutscene && !review && game.status !== "won" ? (
-        <div className="overlay">
-          <div className="sheet-card match-sheet end-sheet" role="dialog" aria-modal="true" aria-labelledby="result-title">
-            <p className="sheet-kicker">对局结算</p><h2 id="result-title">你输了</h2>
-            <p>{game.endReason}</p>
-            {levelRecord ? <p className="loss-record">本关对局 {levelRecord.games} · 胜率 {formatWinRate(levelRecord)} · 连胜 {levelRecord.streak}</p> : null}
+        <Settlement
+          title="你输了"
+          message={game.endReason}
+          record={levelRecord}
+          actions={<>
             <div className="end-grid">
               {game.players.map((person) => {
                 const face = shownIdentity(person, true);
@@ -418,51 +448,44 @@ export function Play({
               {onNext ? <button className="btn go" type="button" autoFocus onClick={onNext.run}>{onNext.label}</button> : null}
               <button className="btn ghost" type="button" onClick={onExit}>返回</button>
             </div>
-          </div>
-        </div>
+          </>}
+        />
       ) : null}
     </div>
   );
 }
 
-function VictoryScreen({ record, clean, onRestart, onReview, onExit }: {
-  record: { games: number; wins: number; streak: number };
-  clean: boolean;
-  onRestart: () => void;
-  onReview: () => void;
-  onExit: () => void;
+function deathCaption(person: PlayerState, notices: { personId: string; cause: string }[]): string {
+  if (person.died?.cleaned && !person.revealed) {
+    const cause = notices.find((notice) => notice.personId === person.id)?.cause;
+    return cause ? `死因 · ${cause}` : "公开身份已被抹去。";
+  }
+  if (person.died?.cause === "execution") return "死因 · 被镇长处刑。";
+  const cause = notices.find((notice) => notice.personId === person.id)?.cause;
+  return cause ? `死因 · ${cause}` : "身份已经公开。";
+}
+
+function Settlement({ title, message, record, remark, actions }: {
+  title: string;
+  message: string;
+  record: { games: number; wins: number; streak: number } | null;
+  remark?: string;
+  actions: ReactNode;
 }) {
-  const sparks = [
-    { x: "12%", dx: "-36px", dy: "-70px", delay: "0ms", color: "#f0c14a" },
-    { x: "24%", dx: "-12px", dy: "-92px", delay: "80ms", color: "#fff4d2" },
-    { x: "38%", dx: "8px", dy: "-78px", delay: "40ms", color: "#e8877e" },
-    { x: "52%", dx: "-6px", dy: "-100px", delay: "120ms", color: "#f0c14a" },
-    { x: "66%", dx: "18px", dy: "-84px", delay: "20ms", color: "#fff4d2" },
-    { x: "78%", dx: "28px", dy: "-68px", delay: "100ms", color: "#e7bb7d" },
-    { x: "88%", dx: "40px", dy: "-88px", delay: "60ms", color: "#f0c14a" },
-  ];
   return (
-    <div className="victory-screen" role="dialog" aria-modal="true" aria-labelledby="victory-title">
-      <div className="victory-sparks" aria-hidden="true">
-        {sparks.map((spark) => <i key={spark.x} style={{ "--x": spark.x, "--dx": spark.dx, "--dy": spark.dy, "--delay": spark.delay, "--spark": spark.color } as CSSProperties} />)}
-      </div>
-      <div className="victory-column">
-        <div className="victory-banner">
-          <h2 id="victory-title" tabIndex={-1}>找出黑手党</h2>
-        </div>
-        <p className="victory-line">{victoryMessage(clean)}</p>
-        <dl className="victory-stats">
+    <div className="overlay">
+      <div className="sheet-card match-sheet settlement" role="dialog" aria-modal="true" aria-labelledby="settlement-title">
+        <p className="sheet-kicker">对局结算</p>
+        <h2 id="settlement-title">{title}</h2>
+        {message ? <p className="settlement-message">{message}</p> : null}
+        {record ? <dl className="settlement-stats">
           <div><dt>本关胜率</dt><dd>{formatWinRate(record)}</dd></div>
           <div><dt>对局数</dt><dd>{record.games}</dd></div>
           <div><dt>胜利数</dt><dd>{record.wins}场</dd></div>
           <div><dt>连胜次数</dt><dd>{record.streak}</dd></div>
-        </dl>
-        <button className="btn victory-replay" type="button" onClick={onRestart}>重玩本关</button>
-        <p className="victory-remark">{victoryRemark(record, clean)}</p>
-        <div className="victory-actions">
-          <button className="btn victory-review" type="button" onClick={onReview}>复盘</button>
-          <button className="btn victory-exit" type="button" autoFocus onClick={onExit}>退出</button>
-        </div>
+        </dl> : null}
+        {remark ? <p className="settlement-remark">{remark}</p> : null}
+        {actions}
       </div>
     </div>
   );

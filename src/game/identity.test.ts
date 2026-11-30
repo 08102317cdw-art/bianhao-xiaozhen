@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { shownIdentity } from "./identity.ts";
+import { createGame, dismissDawn, spare, toJudgement } from "./game.ts";
+import { campaign } from "./scenarios.ts";
+import { createSkirmish } from "./skirmish.ts";
+import { focusAfterDeaths, shownIdentity } from "./identity.ts";
 import type { DeathRecord, PlayerState } from "./types.ts";
 
 function person(extra: Partial<PlayerState> = {}): PlayerState {
@@ -54,6 +57,34 @@ describe("shown identity", () => {
     expect(shownIdentity(wiped)).toEqual({ faction: "unknown", role: "unknown", label: "?" });
     expect(JSON.stringify(shownIdentity(wiped))).not.toContain("不应显示的口供");
     expect(shownIdentity(wiped, true)).toEqual({ faction: "town", role: "bystander", label: "荣誉镇民" });
+  });
+
+  it("publishes every non-wiped death outside the tutorial, and keeps the center on that seat", () => {
+    for (const scenario of campaign) {
+      const game = createGame(scenario);
+      for (const person of game.players.filter((item) => !item.alive)) {
+        const face = shownIdentity(person);
+        if (person.died?.cleaned && !person.revealed) expect(face).toMatchObject({ role: "unknown", label: "?" });
+        else expect(face).toMatchObject({ role: person.role, faction: person.faction });
+        expect(JSON.stringify(face)).not.toMatch(/口供|遗言/);
+      }
+      const focus = focusAfterDeaths(game.players);
+      const focused = game.players.find((person) => person.id === focus);
+      const revealedDeath = game.players.some((person) => !person.alive && shownIdentity(person).role !== "unknown");
+      expect(focused?.alive).toBe(!revealedDeath);
+    }
+    const guarded = createGame(campaign.find((scenario) => scenario.id === "c5")!);
+    expect(shownIdentity(guarded.players.find((person) => person.died?.cause === "bodyguard")!).label).toBe("保镖");
+    const veteran = createGame(campaign.find((scenario) => scenario.id === "c7")!);
+    expect(shownIdentity(veteran.players.find((person) => person.died?.cause === "veteran")!).label).toBe("护士");
+    const later = spare(toJudgement(dismissDawn(createGame(campaign.find((scenario) => scenario.id === "c1")!))));
+    const second = later.players.find((person) => person.died?.night === 2)!;
+    expect(shownIdentity(second).role).toBe(second.role);
+    expect(focusAfterDeaths(later.players)).toBe(second.id);
+    const skirmish = createGame(createSkirmish(2026));
+    for (const person of skirmish.players.filter((item) => !item.alive && !(item.died?.cleaned && !item.revealed))) {
+      expect(shownIdentity(person).role).toBe(person.role);
+    }
   });
 
   it("still shows a wiped seat when some other fact already published the role", () => {
