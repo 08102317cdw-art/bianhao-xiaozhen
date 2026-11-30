@@ -164,7 +164,7 @@ export function RoleCard({
       <span className="rcard-emblem" aria-hidden="true">
         <RoleGlyph role={knownFaction ? role : "unknown"} light={!knownFaction} />
       </span>
-      {seat ? <span className="rcard-seat">{seat}<span className="rcard-sr">号</span></span> : null}
+      {seat ? <span className="rcard-seat">{seat}号</span> : null}
     </span>
   );
 }

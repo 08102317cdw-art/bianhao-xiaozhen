@@ -2,9 +2,21 @@ import { describe, expect, it } from "vitest";
 import { createGame, dismissDawn, inquire, spare, toJudgement } from "../game/game.ts";
 import { campaign, tutorial } from "../game/scenarios.ts";
 import { createCustomCase, customCaseError, type CustomCaseDraft } from "../game/skirmish.ts";
-import { nightNotices, roundTimeline } from "./rounds.ts";
+import { nightNotices, roundTimeline, seatTestimony } from "./rounds.ts";
 
 describe("night announcements", () => {
+  it("shows only already collected testimony, with earlier statements deduplicated", () => {
+    const first = dismissDawn(createGame(tutorial));
+    expect(seatTestimony(first.log, "s2")).toEqual([]);
+    const asked = inquire(first, "s2");
+    const entry = asked.log.at(-1)!;
+    expect(seatTestimony([...asked.log, { ...entry, day: 2 }], "s2")).toEqual([
+      { day: 2, claim: "护士", lines: [expect.stringContaining("护理")] },
+      { day: 3, claim: "护士", lines: null },
+    ]);
+    expect(seatTestimony(asked.log, "s4")).toEqual([]);
+  });
+
   it("groups opening and later deaths under their night, including saved day numbering", () => {
     const opening = createGame(tutorial);
     const day = inquire(dismissDawn(opening), "s1");

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readSoundPreference, TownAudio, writeSoundPreference } from "./audio.ts";
 import { playSting } from "./stings.ts";
+import { makeInteractionSample } from "./interaction-audio.ts";
 
 interface FakeOsc {
   type: OscillatorType;
@@ -74,6 +75,35 @@ function audioGraph() {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("sound levels", () => {
+  it("generates distinct short samples and routes gestures through the effects volume", () => {
+    const graph = audioGraph();
+    const samples: Float32Array[] = [];
+    class GestureContext extends graph.FakeContext {
+      override createBuffer(_channels = 1, frames = 8) {
+        const data = new Float32Array(frames);
+        samples.push(data);
+        return { getChannelData: () => data };
+      }
+    }
+    vi.stubGlobal("window", { AudioContext: GestureContext });
+    vi.stubGlobal("AudioContext", GestureContext);
+    vi.stubGlobal("document", { hidden: false });
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("interaction audio is synthesized")));
+    const context = new GestureContext() as unknown as AudioContext;
+    makeInteractionSample(context, "tap");
+    makeInteractionSample(context, "drop");
+    expect(samples.map((sample) => sample.length)).toEqual([360, 1000]);
+    expect(samples.every((sample) => sample.some((value) => Math.abs(value) > 0.01))).toBe(true);
+    const mixer = new TownAudio({ music: 0, effects: 100 });
+    mixer.interact("lift");
+    mixer.interact("lift");
+    mixer.interact("ready");
+    expect(graph.starts).toHaveLength(2);
+    mixer.setVolumes({ music: 100, effects: 0 });
+    mixer.interact("mark");
+    expect(graph.starts).toHaveLength(2);
+  });
+
   it("honors an existing all-sound mute and persists independent levels", () => {
     let saved = "off";
     vi.stubGlobal("localStorage", {

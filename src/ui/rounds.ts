@@ -24,6 +24,20 @@ export function nightNotices(deaths: DeathRecord[], players: PlayerState[]) {
 
 export type NightNotice = ReturnType<typeof nightNotices>[number];
 
+export function seatTestimony(log: LogEntry[], playerId: string) {
+  const heard = new Set<string>();
+  return log.flatMap((entry) => {
+    if (entry.kind !== "inquiry" || entry.playerId !== playerId) return [];
+    const [heading = "", ...speech] = entry.text.split(/\r?\n/).filter((line) => line.trim());
+    const lines = speech.filter((line) => {
+      if (heard.has(line)) return false;
+      heard.add(line);
+      return true;
+    });
+    return [{ day: entry.day + 1, claim: heading.match(/自称([^。]+)。$/)?.[1], lines: lines.length || !speech.length ? lines : null }];
+  });
+}
+
 type Round =
   | { period: "night"; number: number; notices: NightNotice[]; peaceful: boolean }
   | { period: "day"; number: number; entries: FlowEntry[] };

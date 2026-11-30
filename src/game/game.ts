@@ -1,5 +1,5 @@
 import { resolveNight } from "./night.ts";
-import { factionLabel, factionOfRole, roleName } from "./roles.ts";
+import { factionLabel, factionOfRole, roleClaim, roleName } from "./roles.ts";
 import { describeDeath } from "./speech.ts";
 import { normalizeKillerScenario, selectKiller } from "./killer.ts";
 import type {
@@ -54,7 +54,7 @@ export function inquiryLimit(scenario: Scenario, night: number): number {
 
 function initPlayer(spec: ScenarioPlayer, scenario: Scenario): PlayerState {
   const faction = factionOfRole(spec.role);
-  const claim = spec.claim ?? (spec.role === "scrambler" ? "inspector" : spec.role);
+  const claim = roleClaim(spec.role, spec.claim);
   const towns = scenario.players
     .filter((p) => p.id !== spec.id && factionOfRole(p.role) === "town")
     .sort((a, b) => a.seat - b.seat);
@@ -73,7 +73,8 @@ function initPlayer(spec: ScenarioPlayer, scenario: Scenario): PlayerState {
     testimonyNight: 0,
     veteranCharges: spec.role === "veteran" ? 2 : 0,
     confirmerUsed: false,
-    mimicId: spec.role === "disguiser" ? spec.mimic ?? towns[0]?.id : undefined,
+    mimicId: spec.role === "disguiser" ? towns.find((town) => town.id === spec.mimic && town.role !== "bystander")?.id
+      ?? towns.find((town) => town.role !== "bystander")?.id : undefined,
     bountyTarget: spec.role === "bounty" ? spec.bounty ?? evils[0]?.id : undefined,
   };
 }
@@ -178,7 +179,7 @@ export function inquire(state: GameState, id: string): GameState {
   const text = `${player.name}自称${roleName(player.claim)}。\n${stmts.map((s) => s.text).join("\n")}`;
   return syncTutorial({
     ...state,
-    players: state.players.map((p) => (p.id === id ? { ...p, testimonyNight: state.nightsResolved } : p)),
+    players: state.players.map((p) => (p.id === id ? { ...p, revealed: p.revealed || p.role === "bystander", testimonyNight: state.nightsResolved } : p)),
     inquiriesLeft: state.inquiriesLeft - 1,
     inquiredToday: [...state.inquiredToday, id],
     log: [...state.log, { kind: "inquiry", day: state.day, playerId: id, text }],

@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import { campaign, chapters, tutorial, type CampaignChapter } from "../game/scenarios.ts";
-import type { SaveData } from "../game/storage.ts";
+import { clearedForProgress, type SaveData } from "../game/storage.ts";
 import type { GameState, Scenario } from "../game/types.ts";
 import { CaseSketch, CitySketch, InkDrawing } from "./SketchArt.tsx";
 import ringRoadArt from "../assets/ring-road.jpg";
@@ -56,10 +56,11 @@ function CaseRoute({ chapter, save, inProgress, onOpen }: {
 }) {
   const all = campaign.map((scenario, index) => ({
     id: scenario.id,
-    open: index === 0 ? save.tutorialDone : save.completed.includes(campaign[index - 1]!.id),
+    open: clearedForProgress(save, index === 0 ? "tutorial" : campaign[index - 1]!.id),
     done: save.completed.includes(scenario.id),
+    assisted: clearedForProgress(save, scenario.id) && !save.completed.includes(scenario.id),
   }));
-  const next = all.find((scene) => scene.open && !scene.done)?.id;
+  const next = all.find((scene) => scene.open && !scene.done && !scene.assisted)?.id;
   const total = chapter.scenarios.length;
   const route = chapter.scenarios.map((_, index) => `${index % 2 ? 69 : 31},${(index + .5) / total * 100}`).join(" ");
   return (
@@ -77,8 +78,8 @@ function CaseRoute({ chapter, save, inProgress, onOpen }: {
           const info = all.find((scene) => scene.id === scenario.id)!;
           const active = scenario.id === inProgress;
           const highlighted = active || scenario.id === next;
-          const open = info.open || info.done || active;
-          const status = active ? "调查中" : info.done ? "已结案" : open ? "可调查" : "未解锁";
+          const open = info.open || info.done || info.assisted || active;
+          const status = active ? "调查中" : info.done ? "已结案" : info.assisted ? "指引通关" : open ? "可调查" : "未解锁";
           return <li key={scenario.id} className="case-route-stop">
             <button type="button" className="case-ticket"
               disabled={!open}
@@ -118,7 +119,7 @@ export function CampaignMap({ save, continueMatch, chapter, onChapter, onContinu
         <button className="btn go campaign-resume" type="button" onClick={onContinue}>继续本局 <MapIcon name="open" /></button> : null}
     </div>
     <ChapterCover chapter={chapter} completed={save.completed} />
-    {!save.tutorialDone ? <p className="route-gate">
+    {!clearedForProgress(save, "tutorial") ? <p className="route-gate">
       <MapIcon name="lock" />通关<button type="button" onClick={() => onOpen(tutorial)}>教学</button>后解锁首案
     </p> : null}
     <CaseRoute chapter={chapter} save={save} inProgress={continueMatch?.scenario.id} onOpen={onOpen} />
@@ -134,12 +135,12 @@ export function CampaignMap({ save, continueMatch, chapter, onChapter, onContinu
     </ol>
     <div className="campaign-shortcuts">
       <button className="campaign-shortcut" type="button" onClick={() => onOpen(tutorial)}>
-        <CaseSketch motif={0} /><span><strong>教学</strong><small>{save.tutorialDone ? "已通关" : "熟悉问询和处刑"}</small></span>
-        <MapIcon name={save.tutorialDone ? "check" : "open"} />
+        <CaseSketch motif={0} /><span><strong>教学</strong><small>{save.tutorialDone ? "已通关" : clearedForProgress(save, "tutorial") ? "指引通关" : "熟悉问询和处刑"}</small></span>
+        <MapIcon name={clearedForProgress(save, "tutorial") ? "check" : "open"} />
       </button>
-      <button className="campaign-shortcut" type="button" disabled={!save.tutorialDone} onClick={onCustom}>
-        <CaseSketch motif="free" /><span><strong>自制关卡</strong><small>{save.tutorialDone ? "编辑角色名册" : "通关教学后解锁"}</small></span>
-        <MapIcon name={save.tutorialDone ? "open" : "lock"} />
+      <button className="campaign-shortcut" type="button" disabled={!clearedForProgress(save, "tutorial")} onClick={onCustom}>
+        <CaseSketch motif="free" /><span><strong>自制关卡</strong><small>{clearedForProgress(save, "tutorial") ? "编辑角色名册" : "通关教学后解锁"}</small></span>
+        <MapIcon name={clearedForProgress(save, "tutorial") ? "open" : "lock"} />
       </button>
     </div>
   </main>;

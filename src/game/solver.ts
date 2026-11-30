@@ -4,6 +4,7 @@ import {
   apparentSuspiciousOfRole,
   factionOfRole,
   flipFaction,
+  staysHome,
 } from "./roles.ts";
 import type { Bundle, Fact, GameState, RoleId } from "./types.ts";
 
@@ -51,6 +52,7 @@ export function rejectionReason(state: GameState, assignment: Map<string, RoleId
     if (!role) return "身份没有分完";
     if (player.revealed && role !== player.role) return `${player.name}已证实，不能改派`;
     if (player.testimonyNight <= 0) continue;
+    if (player.claim === "bystander" && role !== "bystander") return `${player.name}已揭示为荣誉镇民`;
     if (role === "scrambler") {
       if (player.claim !== "inspector") return `${player.name}若是搅局人，必须自称里探`;
       continue;
@@ -115,9 +117,7 @@ function hypothesisFacts(state: GameState, assignment: Map<string, RoleId>, kill
       const leads = killers.get(archive.night) === player.id;
       facts.push({ k: "appFaction", night: archive.night, who: player.id, faction: apparentFactionOfRole(role, leads) });
       facts.push({ k: "appSus", night: archive.night, who: player.id, suspicious: apparentSuspiciousOfRole(role, leads) });
-    }
-    if (role === "scrambler") {
-      for (const archive of state.archives) {
+      if (staysHome(role, leads)) {
         facts.push({ k: "visits", night: archive.night, who: player.id, tos: [] });
       }
     }

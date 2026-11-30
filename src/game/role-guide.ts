@@ -11,7 +11,7 @@ export const ROLE_GUIDE: Record<Exclude<RoleId, "godfather">, { example: string;
   confirmer: { example: "我验明了[1号]的身份。此人的真实身份是党徒。", question: "第 1 夜能验明吗？", answer: "从第 2 夜起才有机会，整局只能成功验明一次。" },
   swapper: { example: "第1夜 对调[1号]与[4号]", question: "对调的是两人的身份吗？", answer: "对调的是其他行动的访问目的地。座位、角色、阵营和已经写下的口供都不交换。" },
   journalist: { example: "我采访了[4号]。我打听到的当晚去向是：去了2号家。", question: "记者访问的是谁？", answer: "记者采访的是 4 号。2 号是被采访者的去向，属于调查结果。" },
-  bystander: { example: "我整晚没出门，没有访问任何人。", question: "自称荣誉镇民就可信了吗？", answer: "《多出的镇民》等案件允许冒充。可以结合已确认的身份和名册总额核对自称。" },
+  bystander: { example: "第 1 夜，我整晚没出门，没有访问任何人。", question: "揭示了荣誉镇民，为什么还有人说他是黑手党？", answer: "荣誉镇民的身份不能冒称。问询结果只对调查者可见，其他人仍可能给出假的阵营口供。荣誉镇民没有夜间能力，在访客名单里出现他的座位也是可核查的疑点。" },
   veteran: { example: "第1夜 警戒：2号", question: "警戒时会去别人家吗？", answer: "警戒在家里发生。反杀的目标必须先访问该住处，奇数夜才会警戒且最多两次。" },
   bounty: { example: "契约[3号]，真实阵营：黑手党。第1夜 上门", question: "这也是线人的阵营判读吗？", answer: "契约看真实阵营，夜袭职责不会影响它。赏金猎人只在首夜上门。" },
   scrambler: { example: "我查了[2号]。在我的查验中，这个人显示为黑手党。", question: "他一定说反了吗？", answer: "他对调的是城镇和黑手党的查验表现，中立不变。方括号是他声称的访问，他本人实际没有出门。" },

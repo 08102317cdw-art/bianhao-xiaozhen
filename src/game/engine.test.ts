@@ -1,10 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { deckTallies, findConflicts, publicBundles } from "./conflicts.ts";
 import { acknowledgeReveal, createGame, dismissDawn, execute, inquire, inquiryLimit, spare, toJudgement } from "./game.ts";
 import { shownIdentity } from "./identity.ts";
 import { campaign, tutorial } from "./scenarios.ts";
 import { createSkirmish } from "./skirmish.ts";
 import { selectKiller } from "./killer.ts";
+import { clearedForProgress, emptySave, loadSave, saveWithMatch } from "./storage.ts";
 import type { RoleId, Scenario, ScenarioPlayer } from "./types.ts";
 
 function seat(id: string, role: RoleId, claim?: RoleId, extra?: Partial<ScenarioPlayer>): ScenarioPlayer {
@@ -27,6 +28,63 @@ function scene(players: ScenarioPlayer[], extra?: Partial<Scenario>): Scenario {
 }
 
 describe("night resolution", () => {
+  it("keeps honorary and other passive roles at home even with invalid visit scripts", () => {
+    const first = createGame(scene([
+      seat("s1", "bystander"),
+      seat("s2", "scapegoat"),
+      seat("s3", "scrambler"),
+      seat("s4", "mafioso", "bystander"),
+      seat("s5", "doctor"),
+      seat("s6", "mafioso", "bystander"),
+    ], {
+      initialKillerId: "s4",
+      scripts: {
+        "s1:1": { type: "watch", targets: ["s5"] },
+        "s2:1": { type: "watch", targets: ["s5"] },
+        "s3:1": { type: "inspect", targets: ["s5"] },
+        "s4:1": { type: "kill", targets: ["s5"] },
+        "s5:1": { type: "idle" },
+        "s6:1": { type: "watch", targets: ["s5"] },
+      },
+      lies: { "s4:1": { formatRole: "bystander", kind: { type: "idle" } } },
+    }));
+    expect(first.archives[0]?.visits).toEqual([{ who: "s4", to: "s5" }]);
+    expect(first.spoken.s4?.[0]?.formatRole).toBe("watcher");
+    const day = inquire(dismissDawn(first), "s1");
+    expect(day.players[0]).toMatchObject({ role: "bystander", faction: "town", revealed: true });
+    expect(day.log.at(-1)?.text).toContain("荣誉镇民");
+  });
+
+  it("migrates forbidden honorary claims in an in-progress case", () => {
+    const game = inquire(dismissDawn(createGame(campaign[0]!)), "s2");
+    const old = {
+      ...game,
+      players: game.players.map((player) => player.id === "s2" ? { ...player, claim: "bystander" } : player),
+      log: game.log.map((entry) => entry.kind === "inquiry" ? { ...entry, text: "曹小满自称荣誉镇民。\n旧口供" } : entry),
+    };
+    vi.stubGlobal("localStorage", { getItem: () => JSON.stringify({ ...emptySave(), match: old }) });
+    try {
+      const migrated = loadSave().match!;
+      expect(migrated.matchId).toBe(game.matchId);
+      expect(migrated.inquiredToday).toEqual(["s2"]);
+      expect(migrated.players[1]?.claim).toBe("watcher");
+      expect(migrated.log.at(-1)?.text).toContain("自称观察者");
+      expect(migrated.log.at(-1)?.text).not.toContain("旧口供");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("retains progression for a guided win without recording the achievement", () => {
+    const won = { ...createGame(tutorial), status: "won" as const, guidance: "used" as const };
+    const assisted = saveWithMatch(emptySave(), won);
+    expect(clearedForProgress(assisted, "tutorial")).toBe(true);
+    expect(assisted.tutorialDone).toBe(false);
+    expect(assisted.completed).toEqual([]);
+    const earned = saveWithMatch(assisted, { ...won, guidance: undefined });
+    expect(earned.tutorialDone).toBe(true);
+  });
+
   it("lets the doctor stop a night kill", () => {
     const game = createGame(scene([
       seat("s1", "doctor"),

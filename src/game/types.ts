@@ -196,6 +196,7 @@ export interface LogEntry {
 export interface GameState {
   scenario: Scenario;
   matchId: string;
+  guidance?: "active" | "used";
   day: number;
   phase: Phase;
   modal: Modal;

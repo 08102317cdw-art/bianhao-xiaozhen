@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type Poi
 import { factionLabel, factionOfRole, roleDef } from "../game/roles.ts";
 import type { Faction, RoleId, ScenarioPlayer } from "../game/types.ts";
 import { RoleCard } from "./glyphs.tsx";
+import type { TownAudio } from "../audio.ts";
 
 const factions: Faction[] = ["town", "neutral", "evil"];
 const holdMs = 420;
@@ -9,7 +10,7 @@ const doubleTapMs = 380;
 
 const quickNotes: Partial<Record<RoleId, string>> = {
   bodyguard: "替保护对象挡一次夜袭，自己身亡。",
-  bystander: "没有夜间技能，查验时显示为城镇或不可疑。",
+  bystander: "身份无法冒称，始终是城镇。没有夜间能力，不会出门。",
   confirmer: "第 2 夜起可验明一人真实身份，全局一次。",
   disguiser: "伪装成城镇，可骗过线人和警长。",
   mafioso: "潜伏并伪装，可能接任黑手党的夜袭职责。",
@@ -59,6 +60,7 @@ function BriefingRoleButton({ role, count, peeking, onPeek, onTap }: {
     <button
       type="button"
       className="briefing-role"
+      data-sound="manual"
       data-peeking={peeking}
       aria-label={`${definition.name}${count > 1 ? `，${count} 人` : ""}，角色技能`}
       aria-describedby="briefing-gestures"
@@ -84,9 +86,10 @@ function BriefingRoleButton({ role, count, peeking, onPeek, onTap }: {
   );
 }
 
-export function BriefingRoster({ players, onOpenRole }: {
+export function BriefingRoster({ players, onOpenRole, audio }: {
   players: ScenarioPlayer[];
   onOpenRole: (role: RoleId) => void;
+  audio: TownAudio;
 }) {
   const [note, setNote] = useState<QuickNote | null>(null);
   const previousTap = useRef<{ role: RoleId; time: number } | null>(null);
@@ -125,6 +128,7 @@ export function BriefingRoster({ players, onOpenRole }: {
   }, [note]);
 
   function onPeek(next: QuickNote) {
+    audio.interact("peek");
     previousTap.current = null;
     setNote(next);
   }
@@ -132,10 +136,12 @@ export function BriefingRoster({ players, onOpenRole }: {
   function onTap(role: RoleId, event: MouseEvent<HTMLButtonElement>) {
     const last = previousTap.current;
     if (event.detail === 0 || (last?.role === role && (event.detail === 2 || event.timeStamp - last.time <= doubleTapMs))) {
+      audio.interact("open");
       previousTap.current = null;
       setNote(null);
       onOpenRole(role);
     } else {
+      audio.interact("seat");
       previousTap.current = { role, time: event.timeStamp };
     }
   }
