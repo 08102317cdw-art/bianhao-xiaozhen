@@ -1,4 +1,3 @@
-import { roleDef } from "../game/roles.ts";
 import type { DeathRecord, GameState, LogEntry, PlayerState } from "../game/types.ts";
 
 type FlowEntry = { source: LogEntry; claim?: string; claimText?: string; lines: string[]; repeated: string[] };
@@ -9,7 +8,6 @@ export function nightNotices(deaths: DeathRecord[], players: PlayerState[]) {
     const person = byId.get(death.playerId);
     if (death.night === null || !person) return [];
     const targetSeat = byId.get(death.guardedId ?? death.hostId ?? "")?.seat;
-    const role = !death.cleaned && death.role ? roleDef(death.role) : null;
     const cause = death.cause === "bodyguard"
       ? (targetSeat ? `为 ${targetSeat} 号挡刀时身亡。` : "保护他人时挡刀身亡。")
       : death.cause === "veteran"
@@ -19,9 +17,6 @@ export function nightNotices(deaths: DeathRecord[], players: PlayerState[]) {
       personId: person.id,
       seat: person.seat,
       night: death.night,
-      role,
-      identity: role ? `${person.seat} 号的真实身份是${role.name}。` : `${person.seat} 号的身份已被抹去。`,
-      evidence: role ? death.lastWords : undefined,
       cause,
     }];
   });

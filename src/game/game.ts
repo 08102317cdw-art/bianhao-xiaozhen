@@ -1,6 +1,7 @@
 import { resolveNight } from "./night.ts";
 import { factionLabel, factionOfRole, roleName } from "./roles.ts";
 import { describeDeath } from "./speech.ts";
+import { normalizeKillerScenario, selectKiller } from "./killer.ts";
 import type {
   DeathRecord,
   GameState,
@@ -12,7 +13,8 @@ import type {
   TutorialStep,
 } from "./types.ts";
 
-export function createGame(scenario: Scenario): GameState {
+export function createGame(source: Scenario): GameState {
+  const scenario = normalizeKillerScenario(source);
   const players = scenario.players
     .slice()
     .sort((a, b) => a.seat - b.seat)
@@ -77,12 +79,14 @@ function initPlayer(spec: ScenarioPlayer, scenario: Scenario): PlayerState {
 
 function runNight(state: GameState): GameState {
   const night = state.nightsResolved + 1;
+  const killerId = selectKiller(state.players, state.scenario, night, state.killerId);
   const day = state.nightsResolved === 0 ? state.day : state.day + 1;
   const result = resolveNight({
     players: state.players,
     scenario: state.scenario,
     night,
     day,
+    killerId,
     suppressKill: state.suppressKill,
   });
   const truth = { ...state.truth };
@@ -100,6 +104,7 @@ function runNight(state: GameState): GameState {
     ...state,
     day,
     nightsResolved: night,
+    killerId,
     players: result.players,
     archives: [...state.archives, result.archive],
     truth,
@@ -198,7 +203,6 @@ export function execute(state: GameState, id: string): GameState {
   if (executeBlock(state, id)) return state;
   const player = state.players.find((p) => p.id === id);
   if (!player) return state;
-  const words = (state.truth[id] ?? []).map((s) => s.text).join("\n");
   const record: DeathRecord = {
     playerId: id,
     night: null,
@@ -206,7 +210,6 @@ export function execute(state: GameState, id: string): GameState {
     cause: "execution",
     cleaned: false,
     role: player.role,
-    lastWords: words,
   };
   const players = state.players.map((p) =>
     p.id === id ? { ...p, alive: false, revealed: true, died: record } : p,
@@ -214,9 +217,8 @@ export function execute(state: GameState, id: string): GameState {
   const judged = judge(players, 0);
   const lines = [
     `${player.seat}号 · ${roleName(player.role)} · ${factionLabel(player.faction)}`,
-    player.claim === player.role ? "自称属实" : `伪装成${roleName(player.claim)}`,
-    (words.split("\n")[0] ?? "") || "当晚无行动",
   ];
+  if (player.testimonyNight > 0) lines.push(player.claim === player.role ? "自称属实" : `伪装成${roleName(player.claim)}`);
   if (player.role === "scapegoat") lines.push("下一夜黑手党按兵。");
   if (judged.reason) lines.push(judged.reason);
   const revealText = lines.join("\n");

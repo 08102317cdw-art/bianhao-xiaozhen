@@ -159,7 +159,7 @@ export const ROLES: Record<RoleId, RoleDef> = {
     id: "mafioso",
     name: "党徒",
     faction: "evil",
-    blurb: "教父在时潜伏。教父死或不在局时，由他夜袭。没有教父的伪装。",
+    blurb: "基础黑手党成员，无额外夜技。可能随机接任夜袭职责。成为当夜袭击者时，查验表现随职责改变。",
     timing: "潜伏或夜袭",
     testimony: "潜伏 / 夜袭X号",
     fake: "问询时说伪装身份。",
@@ -168,7 +168,7 @@ export const ROLES: Record<RoleId, RoleDef> = {
     id: "janitor",
     name: "清洁工",
     faction: "evil",
-    blurb: "处理当晚的死者，抹去身份和遗言，死因还在。保镖挡刀抹不掉。",
+    blurb: "处理当晚的死者，抹去其身份。死因依然公开，保镖挡刀无法抹去。",
     timing: "夜间",
     testimony: "第N夜 清理X号",
     fake: "问询时说伪装身份。",
@@ -218,7 +218,6 @@ export const ROLE_ORDER: RoleId[] = [
   "bounty",
   "scrambler",
   "scapegoat",
-  "godfather",
   "mafioso",
   "janitor",
   "consigliere",
@@ -238,13 +237,13 @@ export function factionOfRole(id: RoleId): Faction {
   return ROLES[id].faction;
 }
 
-export function apparentFactionOfRole(role: RoleId): Faction {
-  if (role === "godfather" || role === "disguiser") return "town";
+export function apparentFactionOfRole(role: RoleId, leadsAttack = false): Faction {
+  if (leadsAttack || role === "disguiser") return "town";
   return ROLES[role].faction;
 }
 
-export function apparentSuspiciousOfRole(role: RoleId): boolean {
-  if (role === "godfather" || role === "disguiser") return false;
+export function apparentSuspiciousOfRole(role: RoleId, leadsAttack = false): boolean {
+  if (leadsAttack || role === "disguiser") return false;
   if (ROLES[role].faction === "evil") return true;
   return role === "veteran" || role === "bounty" || role === "scrambler" || role === "scapegoat";
 }

@@ -1,6 +1,7 @@
-import { ROLE_ORDER } from "./roles.ts";
+import { memberRole, normalizeKillerScenario } from "./killer.ts";
+import { factionLabel, roleName, ROLE_ORDER } from "./roles.ts";
 import { customCaseLimits, type CustomCaseDraft } from "./skirmish.ts";
-import type { GameState } from "./types.ts";
+import type { GameState, Statement } from "./types.ts";
 
 const KEY = "qingshi-gongduan-v1";
 
@@ -22,13 +23,15 @@ export function loadSave(): SaveData {
     if (!raw) return emptySave();
     const parsed = JSON.parse(raw) as Partial<SaveData>;
     if (parsed.version !== 1) return emptySave();
-    const match = parsed.match && isGame(parsed.match) ? parsed.match : null;
+    const match = parsed.match && isGame(parsed.match) ? upgradeMatch(parsed.match) : null;
+    const savedDraft = parsed.customCase;
+    const draft = savedDraft && Array.isArray(savedDraft.roles) ? { ...savedDraft, roles: savedDraft.roles.map(memberRole) } : undefined;
     return {
       version: 1,
       completed: Array.isArray(parsed.completed) ? parsed.completed.filter((id) => typeof id === "string") : [],
       tutorialDone: parsed.tutorialDone === true,
       match,
-      customCase: isCustomCase(parsed.customCase) ? parsed.customCase : undefined,
+      customCase: isCustomCase(draft) ? draft : undefined,
     };
   } catch {
     return emptySave();
@@ -41,6 +44,40 @@ export function writeSave(data: SaveData): void {
 
 function isGame(value: GameState): boolean {
   return Boolean(value && value.scenario && Array.isArray(value.players) && value.players.length > 0 && value.phase);
+}
+
+function upgradeMatch(match: GameState): GameState {
+  if (match.killerId !== undefined) return match;
+  const scenario = normalizeKillerScenario(match.scenario);
+  const lastNight = match.archives.at(-1);
+  const duringNight = match.players.filter((person) => lastNight?.aliveAtStart.includes(person.id) && person.faction === "evil");
+  const killerId = duringNight.find((person) => person.role === "godfather")?.id
+    ?? duringNight.sort((a, b) => a.seat - b.seat)[0]?.id ?? null;
+  const players = match.players.map((person) => ({ ...person, role: memberRole(person.role), claim: memberRole(person.claim) }));
+  const deaths = match.deaths.map((death) => ({ ...death, role: death.role && memberRole(death.role), lastWords: undefined }));
+  const upgradeStatements = (book: Record<string, Statement[]>) => Object.fromEntries(
+    Object.entries(book).map(([id, statements]) => [id, statements.map((stmt) => ({
+      ...stmt,
+      formatRole: memberRole(stmt.formatRole),
+      text: stmt.text.replace(/(是|：|为)教父/g, "$1党徒"),
+      facts: stmt.facts.map((fact) => {
+        if (fact.k === "role") return { ...fact, role: memberRole(fact.role) };
+        if (fact.k === "appFaction" || fact.k === "appSus") return { ...fact, night: fact.night ?? stmt.night };
+        return fact;
+      }),
+    }))]),
+  );
+  const log = match.log.map((entry) => {
+    if (entry.kind !== "execution") return entry;
+    const person = players.find((player) => player.id === entry.playerId);
+    if (!person) return entry;
+    return { ...entry, text: `${person.seat}号 · ${roleName(person.role)} · ${factionLabel(person.faction)}` };
+  });
+  return {
+    ...match, scenario, killerId, players, deaths, log,
+    truth: upgradeStatements(match.truth), spoken: upgradeStatements(match.spoken),
+    revealText: match.modal === "reveal" ? log.filter((entry) => entry.kind === "execution").at(-1)?.text ?? "" : match.revealText,
+  };
 }
 
 function isCustomCase(value: CustomCaseDraft | undefined): value is CustomCaseDraft {

@@ -3,6 +3,7 @@ import { deckTallies, findConflicts, publicBundles } from "./conflicts.ts";
 import { acknowledgeReveal, createGame, dismissDawn, execute, inquire, inquiryLimit, spare, toJudgement } from "./game.ts";
 import { campaign, tutorial } from "./scenarios.ts";
 import { createSkirmish } from "./skirmish.ts";
+import { selectKiller } from "./killer.ts";
 import type { RoleId, Scenario, ScenarioPlayer } from "./types.ts";
 
 function seat(id: string, role: RoleId, claim?: RoleId, extra?: Partial<ScenarioPlayer>): ScenarioPlayer {
@@ -366,6 +367,15 @@ describe("night resolution", () => {
 });
 
 describe("tutorial", () => {
+  it("does not disclose private night statements when an unqueried role dies", () => {
+    const opened = createGame(tutorial);
+    expect(opened.deaths[0]?.lastWords).toBeUndefined();
+    expect(publicBundles(opened).some((bundle) => bundle.id.startsWith("spoken:") || bundle.id.startsWith("truth:"))).toBe(false);
+    const execution = execute(toJudgement(dismissDawn(opened)), "s3");
+    expect(execution.revealText).not.toMatch(/自称|伪装成|第1夜/);
+    expect(execution.deaths.at(-1)?.lastWords).toBeUndefined();
+    expect(publicBundles(execution).some((bundle) => bundle.id.startsWith("truth:"))).toBe(false);
+  });
   it("reaches a win by cross-checking the three living testimonies", () => {
     let game = createGame(tutorial);
     expect(game.dawnText).toContain("4号");
@@ -423,11 +433,25 @@ describe("skirmish", () => {
     expect(again.players.map((p) => p.role).join()).toBe(scenario.players.map((p) => p.role).join());
     const game = createGame(scenario);
     expect(game.status).toBe("playing");
-    expect(scenario.players.filter((p) => p.role === "godfather")).toHaveLength(1);
+    expect(scenario.players.some((p) => p.role === "godfather")).toBe(false);
+    expect(game.players.find((p) => p.id === game.killerId)?.faction).toBe("evil");
     expect(scenario.players.some((p) => p.role === "watcher")).toBe(true);
     for (const evil of scenario.players.filter((p) => p.role === "godfather" || p.role === "mafioso" || p.role === "janitor" || p.role === "consigliere" || p.role === "consort" || p.role === "disguiser")) {
       expect(evil.claim).toBeTruthy();
       expect(["godfather", "mafioso", "janitor", "consigliere", "consort", "disguiser"]).not.toContain(evil.claim);
     }
+  });
+
+  it("chooses a seeded successor among living regular members without changing their cards", () => {
+    const scenario = scene([
+      seat("s1", "mafioso", "doctor"), seat("s2", "mafioso", "watcher"), seat("s3", "mafioso", "doctor"),
+      seat("s4", "janitor", "watcher"), seat("s5", "watcher"), seat("s6", "doctor"),
+    ], { initialKillerId: "s1" });
+    const match = createGame(scenario);
+    const players = match.players.map((person) => person.id === "s1" ? { ...person, alive: false } : person);
+    const options = Array.from({ length: 24 }, (_, seed) => selectKiller(players, { ...scenario, seed }, 2, "s1"));
+    expect(new Set(options)).toEqual(new Set(["s2", "s3"]));
+    expect(selectKiller(match.players, scenario, 2, "s1")).toBe("s1");
+    expect(match.players.filter((person) => person.role === "mafioso")).toHaveLength(3);
   });
 });

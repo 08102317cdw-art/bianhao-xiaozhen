@@ -53,8 +53,6 @@ export function rejectionReason(state: GameState, assignment: Map<string, RoleId
     if (player.testimonyNight <= 0) continue;
     if (role === "scrambler") {
       if (player.claim !== "inspector") return `${player.name}若是搅局人，必须自称里探`;
-      const reason = scramblerMatches(state, player.id, assignment);
-      if (reason) return reason;
       continue;
     }
     if (factionOfRole(role) !== "evil" && player.claim !== role) {
@@ -64,18 +62,9 @@ export function rejectionReason(state: GameState, assignment: Map<string, RoleId
 
   const bundles: Bundle[] = [
     { id: "iron", title: "铁证", trusted: true, facts: ironFacts(state) },
-    { id: "hyp", title: "假设", trusted: true, facts: hypothesisFacts(state, assignment) },
   ];
   for (const player of state.players) {
     const role = assignment.get(player.id)!;
-    if (player.revealed) {
-      bundles.push({
-        id: `truth:${player.id}`,
-        title: `${player.name}的实录`,
-        trusted: true,
-        facts: (state.truth[player.id] ?? []).flatMap((s) => s.facts),
-      });
-    }
     if (player.testimonyNight > 0 && role !== "scrambler" && factionOfRole(role) !== "evil") {
       bundles.push({
         id: `spoken:${player.id}`,
@@ -88,31 +77,45 @@ export function rejectionReason(state: GameState, assignment: Map<string, RoleId
     }
   }
   const nameOf = (id: string) => state.players.find((p) => p.id === id)?.name ?? id;
-  const conflicts = findConflicts(bundles, nameOf);
-  return conflicts[0]?.reason ?? null;
+  let reason = "没有符合线索的夜袭职责继承路径";
+  for (const killers of killerPaths(state, assignment)) {
+    const wrongScrambler = state.players.some((person) => person.testimonyNight > 0
+      && assignment.get(person.id) === "scrambler" && scramblerMatches(state, person.id, assignment, killers));
+    if (wrongScrambler) continue;
+    const conflicts = findConflicts([...bundles, { id: "hyp", title: "假设", trusted: true, facts: hypothesisFacts(state, assignment, killers) }], nameOf);
+    if (!conflicts.length) return null;
+    reason = conflicts[0]!.reason;
+  }
+  return reason;
 }
 
-function scramblerMatches(state: GameState, id: string, assignment: Map<string, RoleId>): string | null {
-  const facts = (state.spoken[id] ?? []).filter((s) => s.night <= state.nightsResolved).flatMap((s) => s.facts);
+type Killers = Map<number, string | null>;
+
+function scramblerMatches(state: GameState, id: string, assignment: Map<string, RoleId>, killers: Killers): string | null {
+  const through = state.players.find((person) => person.id === id)?.testimonyNight ?? 0;
+  const facts = (state.spoken[id] ?? []).filter((s) => s.night <= through).flatMap((s) => s.facts);
   const reads = facts.filter((f) => f.k === "appFaction");
   if (reads.length === 0) return "搅局人没有给出判读";
   for (const fact of reads) {
     if (fact.k !== "appFaction") continue;
     const role = assignment.get(fact.who);
     if (!role) return "搅局人的目标没有身份";
-    if (fact.faction !== flipFaction(apparentFactionOfRole(role))) return "搅局人的对调结果不合";
+    if (fact.faction !== flipFaction(apparentFactionOfRole(role, killers.get(fact.night ?? 1) === fact.who))) return "搅局人的对调结果不合";
   }
   return null;
 }
 
-function hypothesisFacts(state: GameState, assignment: Map<string, RoleId>): Fact[] {
+function hypothesisFacts(state: GameState, assignment: Map<string, RoleId>, killers: Killers): Fact[] {
   const facts: Fact[] = [];
   for (const player of state.players) {
     const role = assignment.get(player.id)!;
     facts.push({ k: "role", who: player.id, role });
     facts.push({ k: "trueFaction", who: player.id, faction: factionOfRole(role) });
-    facts.push({ k: "appFaction", who: player.id, faction: apparentFactionOfRole(role) });
-    facts.push({ k: "appSus", who: player.id, suspicious: apparentSuspiciousOfRole(role) });
+    for (const archive of state.archives) {
+      const leads = killers.get(archive.night) === player.id;
+      facts.push({ k: "appFaction", night: archive.night, who: player.id, faction: apparentFactionOfRole(role, leads) });
+      facts.push({ k: "appSus", night: archive.night, who: player.id, suspicious: apparentSuspiciousOfRole(role, leads) });
+    }
     if (role === "scrambler") {
       for (const archive of state.archives) {
         facts.push({ k: "visits", night: archive.night, who: player.id, tos: [] });
@@ -121,7 +124,7 @@ function hypothesisFacts(state: GameState, assignment: Map<string, RoleId>): Fac
   }
   for (const archive of state.archives) {
     const alive = new Set(archive.aliveAtStart);
-    const killer = actingKiller(state, assignment, alive);
+    const killer = killers.get(archive.night);
     for (const death of state.deaths) {
       if (death.night !== archive.night) continue;
       if ((death.cause === "night-kill" || death.cause === "bodyguard") && killer) {
@@ -152,7 +155,7 @@ function hypothesisFacts(state: GameState, assignment: Map<string, RoleId>): Fac
       facts.push({ k: "visits", night: archive.night, who: blocked[0]!, tos: ["__two_blocks__"] });
       facts.push({ k: "visits", night: archive.night, who: blocked[0]!, tos: [] });
     } else if (blocked.length === 1) {
-      const consort = [...assignment.entries()].find(([id, role]) => role === "consort" && alive.has(id))?.[0];
+      const consort = [...assignment.entries()].find(([id, role]) => role === "consort" && alive.has(id) && id !== killer)?.[0];
       if (!consort) {
         facts.push({ k: "controlled", night: archive.night, who: blocked[0]!, value: false });
       } else {
@@ -168,20 +171,28 @@ function blockedSpeakers(state: GameState, assignment: Map<string, RoleId>, nigh
   for (const player of state.players) {
     const role = assignment.get(player.id);
     if (!role || role === "scrambler" || factionOfRole(role) === "evil") continue;
-    if (player.testimonyNight < night && !player.revealed) continue;
-    const facts = player.revealed
-      ? (state.truth[player.id] ?? []).flatMap((s) => s.facts)
-      : (state.spoken[player.id] ?? []).filter((s) => s.night <= player.testimonyNight).flatMap((s) => s.facts);
+    if (player.testimonyNight < night) continue;
+    const facts = (state.spoken[player.id] ?? []).filter((s) => s.night <= player.testimonyNight).flatMap((s) => s.facts);
     if (facts.some((f) => f.k === "controlled" && f.night === night && f.who === player.id && f.value)) found.push(player.id);
   }
   return found;
 }
 
-function actingKiller(state: GameState, assignment: Map<string, RoleId>, alive: Set<string>): string | null {
-  const evils = state.players
-    .filter((p) => alive.has(p.id) && factionOfRole(assignment.get(p.id)!) === "evil")
-    .sort((a, b) => a.seat - b.seat);
-  return evils.find((p) => assignment.get(p.id) === "godfather")?.id ?? evils[0]?.id ?? null;
+function* killerPaths(state: GameState, assignment: Map<string, RoleId>, index = 0, previous: string | null = null, path: Killers = new Map()): Generator<Killers> {
+  const archive = state.archives[index];
+  if (!archive) {
+    yield new Map(path);
+    return;
+  }
+  const evils = archive.aliveAtStart.filter((id) => factionOfRole(assignment.get(id)!) === "evil");
+  const regular = evils.filter((id) => assignment.get(id) === "mafioso");
+  const candidates = previous && evils.includes(previous) ? [previous]
+    : index > 0 && regular.length ? regular : evils;
+  for (const candidate of candidates.length ? candidates : [null]) {
+    path.set(archive.night, candidate);
+    yield* killerPaths(state, assignment, index + 1, candidate, path);
+  }
+  path.delete(archive.night);
 }
 
 function permutations<T>(items: T[]): T[][] {

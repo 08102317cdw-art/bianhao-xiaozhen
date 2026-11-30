@@ -106,14 +106,11 @@ export function DawnNotice({ board, night, notice, progress, endReason, onConfir
             <div className="death-card-travel">
               <div className="death-card-flip">
                 <div className="death-card-back"><RoleCard faction="unknown" role="unknown" seat={notice.seat} big /></div>
-                <div className="death-card-face"><RoleCard faction={notice.role?.faction ?? "unknown"} role={notice.role?.id ?? "unknown"} seat={notice.seat} label={notice.role?.name} dead big /></div>
+                <div className="death-card-face"><RoleCard faction="unknown" role="unknown" seat={notice.seat} dead big /></div>
               </div>
             </div>
           </div>
           <div className="dawn-notice-paper">
-            <p><strong>{notice.identity}</strong></p>
-            {notice.role ? <p>{notice.role.blurb}</p> : null}
-            {notice.evidence ? <p className="dawn-evidence">{notice.evidence}</p> : null}
             <p className="death-cause">死因 · {notice.cause}</p>
           </div>
         </> : <p className="dawn-notice-paper">这一夜无人遇害。</p>}

@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { createGame } from "./game/game.ts";
 import { RULES } from "./game/rules.ts";
+import { ROLE_GUIDE } from "./game/role-guide.ts";
 import { factionLabel, factionOfRole, roleDef, roleName, ROLE_ORDER } from "./game/roles.ts";
 import { campaign, chapters, tutorial } from "./game/scenarios.ts";
 import { customCaseError, defaultCustomCase, type CustomCaseDraft } from "./game/skirmish.ts";
@@ -88,6 +89,7 @@ export default function App() {
   const continueMatch = save.match && save.match.status === "playing" ? save.match : null;
   const rule = RULES.find((item) => item.title === ruleId) ?? null;
   const activeRole = codexRole ? roleDef(codexRole) : null;
+  const roleGuide = codexRole && codexRole !== "godfather" ? ROLE_GUIDE[codexRole] : null;
   const activeChapter = chapters.find((chapter) => chapter.id === chapterId) ?? null;
 
   function resume() {
@@ -195,10 +197,11 @@ export default function App() {
               <div><dt>阵营</dt><dd>{factionLabel(activeRole.faction)}</dd></div>
               <div><dt>发动时机</dt><dd>{activeRole.timing}</dd></div>
               <div><dt>能力</dt><dd>{activeRole.blurb}</dd></div>
-              <div><dt>口供格式</dt><dd>{activeRole.testimony}</dd></div>
+              <div><dt>口供示例</dt><dd>{roleGuide?.example ?? activeRole.testimony}</dd></div>
               <div><dt>伪装辨别</dt><dd>{activeRole.fake}</dd></div>
             </dl>
           </div>
+          {roleGuide ? <section className="role-clarifier"><h3>容易混淆</h3><strong>{roleGuide.question}</strong><p>{roleGuide.answer}</p></section> : null}
         </ShellSheet>
       ) : null}
       {rule ? (
@@ -237,7 +240,7 @@ function ShellNav({ tab, onTab, onUpdates, soundControl }: {
       <div className="shell-width shell-nav-inner">
         <button className="shell-brand" type="button" onClick={() => onTab("map")}>
           <span className="shell-brand-glyph" aria-hidden="true"><RoleGlyph role="bystander" /></span>
-          编号小镇
+          奇案小镇
         </button>
         <nav className="shell-tabs" aria-label="主导航">
           <button type="button" aria-pressed={tab === "map"} onClick={() => onTab("map")}>关卡</button>
