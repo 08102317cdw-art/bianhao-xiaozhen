@@ -60,7 +60,7 @@ export const tutorial: Scenario = {
   ],
 };
 
-export const campaign: Scenario[] = [
+const ringRoadCases: Scenario[] = [
   {
     id: "c1",
     mode: "campaign",
@@ -256,6 +256,20 @@ export const campaign: Scenario[] = [
     },
   },
 ];
+
+export interface CampaignChapter {
+  id: string;
+  number: number;
+  title: string;
+  district: string;
+  scenarios: Scenario[];
+}
+
+export const chapters: CampaignChapter[] = [
+  { id: "ring-road", number: 1, title: "环线疑案", district: "环线老城区", scenarios: ringRoadCases },
+];
+
+export const campaign = chapters.flatMap((chapter) => chapter.scenarios);
 
 export function scenarioById(id: string): Scenario | undefined {
   if (id === tutorial.id) return tutorial;

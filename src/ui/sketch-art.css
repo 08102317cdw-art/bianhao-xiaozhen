@@ -19,7 +19,7 @@
 .ink-mark { stroke: var(--ink-accent, var(--sketch-accent)); }
 .ink-faint { opacity: .32; }
 
-.archive-hero, .archive-card-art, .briefing-art, .match-emblem, .night-scene__art {
+.briefing-art, .match-emblem, .night-scene__art {
   background-color: var(--sketch-paper);
   background-image:
     linear-gradient(90deg, var(--sketch-grid) 1px, transparent 1px),
