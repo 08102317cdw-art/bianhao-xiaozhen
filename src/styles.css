@@ -1,8 +1,8 @@
 :root {
-  --bg: #10191f;
-  --surface: #18262d;
-  --surface-raised: #22333b;
-  --line: #35474e;
+  --bg: #161e20;
+  --surface: #202c2e;
+  --surface-raised: #2a3939;
+  --line: #40504d;
   --text: #f2e9d9;
   --muted: #a6b5b8;
   --gold: #f0bb73;
@@ -27,7 +27,7 @@ button:disabled { opacity: .48; cursor: default; }
 :focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
 h1, h2, h3, h4, p { margin: 0; }
 [hidden] { display: none !important; }
-.app { min-height: 100dvh; background: radial-gradient(ellipse at 50% -20%, #25383e, transparent 62%), var(--bg); }
+.app { min-height: 100dvh; background: radial-gradient(ellipse at 50% -20%, #2d3c3a, transparent 62%), var(--bg); }
 
 .btn {
   min-height: 44px;
@@ -90,7 +90,8 @@ h1, h2, h3, h4, p { margin: 0; }
   padding: 6px 8px;
   border: 1px solid #455653;
   border-radius: 12px;
-  background: linear-gradient(90deg, #14232ce8 0%, #182a32db 37%, #182a32ab 69%, #13222bda 100%), url("./assets/town-map.jpg") center 55% / cover;
+  background-image: repeating-linear-gradient(0deg, #9aab9128 0 1px, transparent 1px 12px);
+  background-color: var(--surface);
   box-shadow: inset 0 1px #f3d5a015, 0 4px 15px #090e1640;
 }
 .match-title { display: flex; justify-content: center; align-items: center; gap: 8px; min-width: 0; text-shadow: 0 2px 5px #091017; }
@@ -101,9 +102,9 @@ h1, h2, h3, h4, p { margin: 0; }
   display: block;
   border: 1px solid #d6a56c;
   border-radius: 8px;
-  background-size: 300% 300%;
-  box-shadow: 0 2px 8px #11181bd9, inset 0 0 0 1px #1e2623b0;
+  box-shadow: 0 2px 5px #11181b85;
 }
+.match-head .match-emblem svg { width: 100%; height: 100%; color: var(--sketch-ink); }
 .match-title h1 { font-size: clamp(1.04rem, 3.9vw, 1.55rem); line-height: 1.38; overflow-wrap: anywhere; }
 .match-title p { margin-top: 2px; color: #e1d9c7; font-size: .78rem; line-height: 1.32; }
 .match-head .btn { min-height: 42px; padding: 6px 9px; border-color: #81978a8a; background: #14232be6; font-size: .78rem; }

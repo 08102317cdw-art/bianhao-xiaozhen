@@ -1,4 +1,5 @@
 import { useId, useLayoutEffect, useRef } from "react";
+import { CaseSketch } from "./SketchArt.tsx";
 import "./night-transition.css";
 
 export function NightTransition({ stage, night, victims, onSkip }: {
@@ -33,11 +34,7 @@ export function NightTransition({ stage, night, victims, onSkip }: {
     >
       <div className="night-scene__inner">
         <div className="night-scene__art" aria-hidden="true">
-          {attack ? (
-            <span className="night-scene__impact"><i /><i /><i /></span>
-          ) : (
-            <span className="night-scene__lantern"><i /></span>
-          )}
+          <CaseSketch motif={stage} />
         </div>
         <p className="night-scene__round">第 {night} 夜</p>
         <h2 id={titleId}>{attack ? "夜袭" : "入夜"}</h2>

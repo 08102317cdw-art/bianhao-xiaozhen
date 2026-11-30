@@ -10,7 +10,7 @@ import { campaign } from "../game/scenarios.ts";
 import type { Faction, GameState, LogEntry, PlayerState, RoleId } from "../game/types.ts";
 import { RoleCard } from "./glyphs.tsx";
 import { NightTransition } from "./NightTransition.tsx";
-import stageArt from "../assets/stage-art.jpg";
+import { CaseSketch } from "./SketchArt.tsx";
 
 type DragState = { id: string; pointer: number; x: number; y: number; start: number; moved: boolean };
 type Cutscene = { stage: "night" | "attack"; night: number; victims: number[] };
@@ -114,7 +114,6 @@ export function Play({
   const selected = focusPlayer ? cardView(focusPlayer, review) : null;
   const phase = review ? "复盘" : phaseNames[game.phase];
   const artIndex = campaign.findIndex((scenario) => scenario.id === game.scenario.id) + 1;
-  const artPosition = `${artIndex % 3 * 50}% ${Math.floor(artIndex / 3) * 50}%`;
   const canDrag = game.phase === "inquiry" || game.phase === "execution";
   const blocked = (!!game.modal && !review) || !!cutscene;
   const step = game.scenario.tutorial?.[game.tutorialStep];
@@ -234,7 +233,9 @@ export function Play({
       <header className="match-head" inert={blocked}>
         <button className="btn ghost match-exit" type="button" onClick={onPause}><BoardSymbol name="map" />关卡</button>
         <div className="match-title">
-          <span aria-hidden="true" className="match-emblem" style={{ backgroundImage: `url(${stageArt})`, backgroundPosition: artPosition }} />
+          <span aria-hidden="true" className="match-emblem">
+            <CaseSketch motif={artIndex || (game.scenario.id === "tutorial" ? 0 : "free")} />
+          </span>
           <div><h1>{game.scenario.title}</h1><p>第 {game.day} 日 <span aria-hidden="true">·</span> 存活 {game.players.filter((person) => person.alive).length}</p></div>
         </div>
         <button className="btn ghost match-help" type="button" onClick={onHelp}><BoardSymbol name="book" />图鉴</button>

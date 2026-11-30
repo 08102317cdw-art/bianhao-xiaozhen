@@ -1,24 +1,21 @@
 .role-glyph {
   display: block;
-  color: var(--glyph-ink, #293a3a);
-  --glyph-detail-color: var(--glyph-accent, #8a542d);
+  color: var(--glyph-ink, var(--sketch-ink));
+  --ink-accent: var(--glyph-accent, var(--sketch-accent));
 }
 .role-glyph-light {
   color: var(--glyph-light-ink, #f1e6cf);
-  --glyph-detail-color: var(--glyph-light-accent, #e7bb7d);
+  --ink-accent: var(--glyph-light-accent, #e7bb7d);
 }
-.role-glyph .glyph-detail { stroke: var(--glyph-detail-color); }
-.role-glyph .glyph-wash { fill: var(--glyph-detail-color); opacity: .17; stroke: none; }
 
 .rcard {
-  --tile-paper: #e8d4aa;
-  --tile-light: #fff2d3;
-  --tile-edge: #bda474;
-  --tile-ink: #362b20;
-  --tile-stamp: #815120;
-  --tile-fiber: #87663014;
-  --tile-frame: #8a632a6b;
-  --tile-emblem: #a6753327;
+  --tile-paper: var(--sketch-paper);
+  --tile-edge: #b5a582;
+  --tile-ink: var(--sketch-ink);
+  --tile-stamp: #98513a;
+  --tile-fiber: var(--sketch-grid);
+  --tile-frame: #95775172;
+  --tile-emblem: #aa754625;
   --glyph-ink: var(--tile-ink);
   --glyph-accent: var(--tile-stamp);
   position: relative;
@@ -37,10 +34,10 @@
   border: 1px solid var(--tile-edge);
   border-radius: var(--card-radius, 9px);
   background:
-    repeating-linear-gradient(174deg, var(--tile-fiber) 0 1px, transparent 1px 5px),
-    radial-gradient(ellipse at 43% 24%, var(--tile-light), transparent 78%),
+    repeating-linear-gradient(90deg, var(--tile-fiber) 0 1px, transparent 1px 8px),
+    repeating-linear-gradient(0deg, var(--tile-fiber) 0 1px, transparent 1px 8px),
     var(--tile-paper);
-  box-shadow: inset 0 1px #ffffff69, inset 0 -2px var(--tile-fiber), 0 3px 6px #070e136b;
+  box-shadow: inset 0 -2px var(--tile-fiber), 0 2px 4px #0b171973;
 }
 .rcard-rim {
   position: absolute;
@@ -60,8 +57,7 @@
 .rcard-rim::before { top: 2px; left: 2px; border-width: 1px 0 0 1px; border-top-left-radius: 2px; }
 .rcard-rim::after { bottom: 2px; right: 2px; border-width: 0 1px 1px 0; border-bottom-right-radius: 2px; }
 .rcard.neutral {
-  --tile-paper: #bfd5c9;
-  --tile-light: #e9f0d9;
+  --tile-paper: #dce2cf;
   --tile-edge: #8aa9a1;
   --tile-ink: #253e3b;
   --tile-stamp: #3d6a63;
@@ -70,8 +66,7 @@
   --tile-emblem: #507f6f2b;
 }
 .rcard.evil {
-  --tile-paper: #dbaca0;
-  --tile-light: #f5ddcd;
+  --tile-paper: #e5c5b8;
   --tile-edge: #b87869;
   --tile-ink: #452b29;
   --tile-stamp: #923f36;
@@ -80,9 +75,8 @@
   --tile-emblem: #9c433b26;
 }
 .rcard.unknown {
-  --tile-paper: #1e3039;
-  --tile-light: #344a51;
-  --tile-edge: #546a70;
+  --tile-paper: #293b3b;
+  --tile-edge: #60736c;
   --tile-ink: #e7dbbf;
   --tile-stamp: #dac9a4;
   --tile-fiber: #e5cd9210;
@@ -90,11 +84,6 @@
   --tile-emblem: #879b8c29;
   --glyph-light-accent: #dfbb80;
   grid-template-rows: 0 minmax(0, 1fr) auto;
-  background:
-    repeating-linear-gradient(135deg, var(--tile-fiber) 0 1px, transparent 1px 6px),
-    radial-gradient(ellipse at 50% 42%, var(--tile-light), transparent 80%),
-    var(--tile-paper);
-  box-shadow: inset 0 1px #b3c1bb40, inset 0 -2px #080f1750, 0 3px 6px #070e136b;
 }
 
 .rcard-title, .rcard-seat {
@@ -132,16 +121,12 @@
   content: "";
   position: absolute;
   z-index: -1;
-  width: 100%;
-  aspect-ratio: 1;
+  inset: 12% 6%;
   border: 1px solid var(--tile-frame);
-  border-radius: 50%;
-  background: radial-gradient(circle, var(--tile-emblem) 20%, transparent 85%);
+  border-radius: 16% 23% 12% 27%;
+  transform: rotate(-5deg);
 }
-.rcard.town .rcard-emblem::before { border-radius: 13%; transform: rotate(45deg) scale(.78); }
-.rcard.neutral .rcard-emblem::before { border-style: dashed; }
-.rcard.evil .rcard-emblem::before { border-radius: 19%; transform: rotate(-7deg) scale(.88); }
-.rcard.unknown .rcard-emblem::before { border: 3px double var(--tile-frame); }
+.rcard.unknown .rcard-emblem::before { border-style: dashed; }
 .rcard .role-glyph {
   width: var(--card-icon, 42px);
   height: var(--card-icon, 42px);
@@ -202,7 +187,7 @@
   height: clamp(2px, 4%, 5px);
   left: 13%;
   top: 51%;
-  border-radius: 3px;
+  border-radius: 62% 8% 37% 12%;
   transform: rotate(-21deg);
   background: #ac483b;
   box-shadow: 0 0 0 1px #f9e7ca;
