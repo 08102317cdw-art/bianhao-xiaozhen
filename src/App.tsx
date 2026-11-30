@@ -1,8 +1,9 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { createGame } from "./game/game.ts";
 import { RULES } from "./game/rules.ts";
 import { factionLabel, factionOfRole, roleDef, roleName, ROLE_ORDER } from "./game/roles.ts";
-import { campaign, tutorial } from "./game/scenarios.ts";
+import { campaign, chapters, tutorial } from "./game/scenarios.ts";
 import { customCaseError, defaultCustomCase, type CustomCaseDraft } from "./game/skirmish.ts";
 import { loadSave, writeSave, type SaveData } from "./game/storage.ts";
 import type { Faction, GameState, RoleId, Scenario } from "./game/types.ts";
@@ -10,8 +11,9 @@ import { Play } from "./ui/Play.tsx";
 import { RoleCard, RoleGlyph } from "./ui/glyphs.tsx";
 import { AudioToggle } from "./ui/AudioToggle.tsx";
 import { readSoundPreference, TownAudio, writeSoundPreference } from "./audio.ts";
-import { CaseSketch, CitySketch } from "./ui/SketchArt.tsx";
+import { CaseSketch } from "./ui/SketchArt.tsx";
 import { CustomCase } from "./ui/CustomCase.tsx";
+import { CampaignMap } from "./ui/CampaignMap.tsx";
 import "./ui/shell.css";
 
 const factions: Faction[] = ["town", "neutral", "evil"];
@@ -27,6 +29,7 @@ export default function App() {
   const [save, setSave] = useState<SaveData>(() => loadSave());
   const [route, setRoute] = useState<Route>({ name: "map" });
   const [tab, setTab] = useState<Tab>("map");
+  const [chapterId, setChapterId] = useState<string | null>(null);
   const [codexRole, setCodexRole] = useState<RoleId | null>(null);
   const [ruleId, setRuleId] = useState<string | null>(null);
   const [playKey, setPlayKey] = useState(0);
@@ -83,6 +86,7 @@ export default function App() {
   const continueMatch = save.match && save.match.status === "playing" ? save.match : null;
   const rule = RULES.find((item) => item.title === ruleId) ?? null;
   const activeRole = codexRole ? roleDef(codexRole) : null;
+  const activeChapter = chapters.find((chapter) => chapter.id === chapterId) ?? null;
 
   function resume() {
     if (continueMatch) setRoute({ name: "game", game: continueMatch });
@@ -97,6 +101,24 @@ export default function App() {
     setRoute({ name: "custom" });
   }
 
+  function selectChapter(id: string | null) {
+    if (id === chapterId) return;
+    function update() {
+      flushSync(() => setChapterId(id));
+      window.scrollTo(0, 0);
+      document.getElementById("campaign-heading")?.focus({ preventScroll: true });
+    }
+    if (document.startViewTransition && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      void document.startViewTransition(update).ready.catch(() => {});
+    } else update();
+  }
+
+  function leaveMatch(scenario: Scenario, target: Tab) {
+    setChapterId(chapters.find((chapter) => chapter.scenarios.some((entry) => entry.id === scenario.id))?.id ?? null);
+    setRoute({ name: "map" });
+    setTab(target);
+  }
+
   return (
     <div className="app">
       {route.name === "game" ? (
@@ -107,32 +129,28 @@ export default function App() {
           soundControl={soundControl}
           showOpening={route.firstNight ?? false}
           onChange={remember}
-          onPause={() => {
-            setRoute({ name: "map" });
-            setTab("map");
-          }}
-          onHelp={() => {
-            setRoute({ name: "map" });
-            setTab("codex");
-          }}
+          onPause={() => leaveMatch(route.game.scenario, "map")}
+          onHelp={() => leaveMatch(route.game.scenario, "codex")}
           onExit={() => {
             setSave((current) => ({ ...current, match: null }));
-            setRoute({ name: "map" });
-            setTab("map");
+            leaveMatch(route.game.scenario, "map");
           }}
           onRestart={() => start(route.game.scenario)}
-          onNext={afterWin(route.game, () => {
-            setRoute({ name: "map" });
-            setTab("map");
-          }, start)}
+          onNext={afterWin(route.game, () => leaveMatch(route.game.scenario, "map"), start)}
         />
       ) : (
         <>
-          <ShellNav tab={tab} onTab={setTab} onResume={continueMatch ? resume : undefined} soundControl={soundControl} />
+          <ShellNav tab={tab} onTab={(next) => {
+            if (next === "map" && tab === "map") selectChapter(null);
+            setTab(next);
+          }} onResume={continueMatch ? resume : undefined} soundControl={soundControl} />
           {tab === "map" ? (
-            <MapScreen
+            <CampaignMap
+              key={chapterId ?? "index"}
+              chapter={activeChapter}
               save={save}
               continueMatch={continueMatch}
+              onChapter={selectChapter}
               onContinue={resume}
               onOpen={(scenario) => setRoute({ name: "briefing", scenario })}
               onCustom={openCustomCase}
@@ -228,112 +246,6 @@ function afterWin(
   return { label: "下一关", run: () => start(next) };
 }
 
-function MapScreen({
-  save,
-  continueMatch,
-  onContinue,
-  onOpen,
-  onCustom,
-}: {
-  save: SaveData;
-  continueMatch: GameState | null;
-  onContinue: () => void;
-  onOpen: (scenario: Scenario) => void;
-  onCustom: () => void;
-}) {
-  const nodes = [
-    { id: "tutorial", label: "入门", title: tutorial.title, scenario: tutorial, open: true, done: save.tutorialDone },
-    ...campaign.map((scenario, index) => ({
-      id: scenario.id,
-      label: `1-${index + 1}`,
-      title: scenario.title,
-      scenario,
-      open: index === 0 ? save.tutorialDone : save.completed.includes(campaign[index - 1]!.id),
-      done: save.completed.includes(scenario.id),
-    })),
-  ];
-  const next = nodes.find((node) => node.open && !node.done);
-  const inProgress = continueMatch?.scenario.id;
-  const currentId = nodes.some((node) => node.id === inProgress) ? inProgress : next?.id;
-  const cleared = nodes.filter((node) => node.id !== "tutorial" && node.done).length;
-  return (
-    <main className="shell-width shell-main">
-      <section className="archive-hero" aria-labelledby="archive-title">
-        <CitySketch className="archive-scene" />
-        <div className="archive-hero-copy">
-          <h1 id="archive-title">小镇案卷</h1>
-          <p>核对口供，找出黑手党。</p>
-          <div className="archive-hero-actions">
-            {continueMatch ? (
-              <>
-                <button className="btn go" type="button" onClick={onContinue}>继续本局</button>
-                <span>{continueMatch.scenario.title}</span>
-              </>
-            ) : next ? (
-              <>
-                <button className="btn go" type="button" onClick={() => onOpen(next.scenario)}>
-                  {next.id === "tutorial" ? "开始教学" : "查阅下一案"}
-                </button>
-                {next.id !== "tutorial" ? <span>{next.title}</span> : null}
-              </>
-            ) : (
-              <button className="btn go" type="button" onClick={onCustom}>自制关卡</button>
-            )}
-          </div>
-        </div>
-      </section>
-
-      <section className="archive-section" aria-labelledby="campaign-title">
-        <div className="archive-section-heading">
-          <h2 id="campaign-title">主线关卡</h2>
-          <span><span className="archive-progress">{cleared} / {campaign.length}</span> 已通关</span>
-        </div>
-        <ol className="archive-grid">
-          {nodes.map((node, index) => {
-            const current = node.id === currentId;
-            return (
-              <li key={node.id}>
-                <button
-                  type="button"
-                  className="archive-card"
-                  data-status={node.done ? "done" : node.open ? "open" : "locked"}
-                  aria-current={current ? "step" : undefined}
-                  disabled={!node.open}
-                  onClick={() => onOpen(node.scenario)}
-                >
-                  <span className="archive-card-art">
-                    <CaseSketch className="stage-preview" motif={index} />
-                    <span className="archive-card-meta">
-                      <span className="archive-id">{node.label}</span>
-                      {node.id === inProgress ? <span className="archive-state is-active">在查</span> : null}
-                      {node.done && node.id !== inProgress ? <span className="archive-state is-done"><span aria-hidden="true">✓</span><span className="archive-sr-only">已通关</span></span> : null}
-                      {!node.open ? <span className="archive-state is-locked"><span className="archive-lock" aria-hidden="true" /><span className="archive-sr-only">未解锁</span></span> : null}
-                    </span>
-                  </span>
-                  <strong>{node.title}</strong>
-                </button>
-              </li>
-            );
-          })}
-        </ol>
-      </section>
-
-      <section className="custom-entry" aria-labelledby="custom-case-title">
-        <div className="custom-entry-about">
-          <span className="custom-entry-icon" aria-hidden="true"><RoleGlyph role="journalist" light /></span>
-          <div>
-            <h2 id="custom-case-title">自制关卡</h2>
-            <p>{save.tutorialDone ? "自选角色，编排一局案件。" : "通关教学后解锁"}</p>
-          </div>
-        </div>
-        {save.tutorialDone ? (
-          <button className="btn go" type="button" onClick={onCustom}>编辑关卡</button>
-        ) : null}
-      </section>
-    </main>
-  );
-}
-
 function CodexScreen({ onOpenRole, onOpenRule }: { onOpenRole: (id: RoleId) => void; onOpenRule: (title: string) => void }) {
   return (
     <main className="shell-width shell-main codex-view">
@@ -384,9 +296,13 @@ function Briefing({ scenario, onBack, onStart, onOpenRole }: {
   }
   const campaignIndex = campaign.findIndex((level) => level.id === scenario.id);
   const artIndex = scenario.id === tutorial.id ? 0 : campaignIndex < 0 ? null : campaignIndex + 1;
+  const chapter = chapters.find((item) => item.scenarios.some((entry) => entry.id === scenario.id));
+  const code = chapter ? `${chapter.number}-${chapter.scenarios.findIndex((entry) => entry.id === scenario.id) + 1}` : undefined;
   return (
     <ShellSheet
       title={scenario.title}
+      className="case-briefing"
+      code={code}
       onDismiss={onBack}
       actions={<><button className="btn ghost" type="button" onClick={onBack}>返回</button><button className="btn go" type="button" onClick={onStart}>开始游戏</button></>}
     >
@@ -423,11 +339,13 @@ function Briefing({ scenario, onBack, onStart, onOpenRole }: {
   );
 }
 
-function ShellSheet({ title, onDismiss, actions, children }: {
+function ShellSheet({ title, onDismiss, actions, children, className, code }: {
   title: string;
   onDismiss: () => void;
   actions: ReactNode;
   children: ReactNode;
+  className?: string;
+  code?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -440,14 +358,17 @@ function ShellSheet({ title, onDismiss, actions, children }: {
   return (
     <dialog
       ref={ref}
-      className="shell-sheet"
+      className={className ? `shell-sheet ${className}` : "shell-sheet"}
       aria-labelledby={titleId}
       onCancel={(event) => { event.preventDefault(); onDismiss(); }}
       onClick={(event) => { if (event.target === event.currentTarget) onDismiss(); }}
     >
       <div className="shell-sheet-card">
         <header className="shell-sheet-heading">
-          <h2 id={titleId}>{title}</h2>
+          <div>
+            {code ? <span className="case-briefing-code">{code}</span> : null}
+            <h2 id={titleId}>{title}</h2>
+          </div>
           <button className="shell-sheet-close" type="button" aria-label="关闭窗口" onClick={onDismiss}>×</button>
         </header>
         <div className="shell-sheet-content">{children}</div>

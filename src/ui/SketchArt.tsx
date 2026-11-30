@@ -107,7 +107,7 @@ export function CaseSketch({ motif, className = "" }: {
   return (
     <InkDrawing className={`case-sketch ${className}`} viewBox="0 0 128 90" weight={2.35}>
       <path className="ink-faint" strokeWidth="1.45" d="m12 37 9-8m-8 13 10-9m82 30 10-8m-11 14 11-8M18 77l12-1m69-54 10-1m-6-5 7-1" />
-      {typeof motif === "number" ? caseMotifs[motif] : transitionMotifs[motif]}
+      {typeof motif === "number" ? caseMotifs[motif] ?? transitionMotifs.free : transitionMotifs[motif]}
     </InkDrawing>
   );
 }
