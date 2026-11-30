@@ -1,5 +1,7 @@
 import { memberRole, normalizeKillerScenario } from "./killer.ts";
-import { factionLabel, roleName, ROLE_ORDER } from "./roles.ts";
+import { reissueDisguise } from "./night.ts";
+import { factionLabel, roleClaim, roleName, ROLE_ORDER } from "./roles.ts";
+import { campaign } from "./scenarios.ts";
 import { customCaseLimits, type CustomCaseDraft } from "./skirmish.ts";
 import type { GameState, Statement } from "./types.ts";
 
@@ -9,6 +11,7 @@ export interface SaveData {
   version: 1;
   completed: string[];
   tutorialDone: boolean;
+  assistedClears?: string[];
   match: GameState | null;
   customCase?: CustomCaseDraft;
 }
@@ -17,19 +20,38 @@ export function emptySave(): SaveData {
   return { version: 1, completed: [], tutorialDone: false, match: null };
 }
 
+export function clearedForProgress(save: SaveData, id: string): boolean {
+  return (id === "tutorial" ? save.tutorialDone : save.completed.includes(id))
+    || (save.assistedClears?.includes(id) ?? false);
+}
+
+export function saveWithMatch(save: SaveData, game: GameState): SaveData {
+  const next = { ...save, match: game.status === "playing" ? game : null };
+  const { id, mode } = game.scenario;
+  if (game.status !== "won" || mode === "skirmish") return next;
+  if (game.guidance) {
+    if (clearedForProgress(save, id)) return next;
+    return { ...next, assistedClears: [...(save.assistedClears ?? []), id] };
+  }
+  if (id === "tutorial") next.tutorialDone = true;
+  if (!save.completed.includes(id)) next.completed = [...save.completed, id];
+  return next;
+}
+
 export function loadSave(): SaveData {
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return emptySave();
     const parsed = JSON.parse(raw) as Partial<SaveData>;
     if (parsed.version !== 1) return emptySave();
-    const match = parsed.match && isGame(parsed.match) ? upgradeMatch(parsed.match) : null;
+    const match = parsed.match && isGame(parsed.match) ? upgradeHonorableClaims(upgradeMatch(parsed.match)) : null;
     const savedDraft = parsed.customCase;
     const draft = savedDraft && Array.isArray(savedDraft.roles) ? { ...savedDraft, roles: savedDraft.roles.map(memberRole) } : undefined;
     return {
       version: 1,
       completed: Array.isArray(parsed.completed) ? parsed.completed.filter((id) => typeof id === "string") : [],
       tutorialDone: parsed.tutorialDone === true,
+      assistedClears: Array.isArray(parsed.assistedClears) ? parsed.assistedClears.filter((id) => typeof id === "string") : [],
       match,
       customCase: isCustomCase(draft) ? draft : undefined,
     };
@@ -87,6 +109,40 @@ function ensureMatchId(match: GameState): GameState {
     ...match,
     matchId: `legacy-${match.scenario.id}-${match.day}-${match.nightsResolved}-${match.log.length}`,
   };
+}
+
+function upgradeHonorableClaims(game: GameState): GameState {
+  const fakes = new Set(game.players.filter((player) => player.claim === "bystander" && player.role !== "bystander").map((player) => player.id));
+  const confirmed = game.players.filter((player) => player.role === "bystander" && player.testimonyNight > 0 && !player.revealed);
+  if (!fakes.size && !confirmed.length) return game;
+  const authored = game.scenario.mode === "campaign" ? campaign.find((level) => level.id === game.scenario.id) : undefined;
+  const players = game.players.map((player) => {
+    if (confirmed.includes(player)) return { ...player, revealed: true };
+    if (!fakes.has(player.id)) return player;
+    const currentClaim = authored?.players.find((spec) => spec.id === player.id)?.claim;
+    return { ...player, claim: roleClaim(player.role, currentClaim ?? player.claim) };
+  });
+  if (!fakes.size) return { ...game, players };
+  const scenario = {
+    ...game.scenario,
+    briefing: authored?.briefing ?? game.scenario.briefing,
+    lies: { ...game.scenario.lies, ...authored?.lies },
+    players: game.scenario.players.map((spec) => {
+      if (!fakes.has(spec.id)) return spec;
+      return { ...spec, claim: players.find((player) => player.id === spec.id)?.claim };
+    }),
+  };
+  const spoken = { ...game.spoken };
+  for (const player of players) {
+    if (fakes.has(player.id)) spoken[player.id] = reissueDisguise(player, scenario, players, game.archives);
+  }
+  const log = game.log.map((entry) => {
+    if (entry.kind !== "inquiry" || !entry.playerId || !fakes.has(entry.playerId)) return entry;
+    const person = players.find((player) => player.id === entry.playerId)!;
+    const lines = spoken[person.id]?.filter((statement) => statement.night <= entry.day).map((statement) => statement.text) ?? [];
+    return { ...entry, text: [`${person.name}自称${roleName(person.claim)}。`, ...lines].join("\n") };
+  });
+  return { ...game, scenario, players, spoken, log };
 }
 
 function isCustomCase(value: CustomCaseDraft | undefined): value is CustomCaseDraft {

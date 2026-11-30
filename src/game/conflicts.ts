@@ -1,4 +1,4 @@
-import { factionOfRole, roleName } from "./roles.ts";
+import { factionOfRole, roleName, staysHome } from "./roles.ts";
 import type {
   Bundle,
   ConflictItem,
@@ -58,6 +58,11 @@ export function ironFacts(state: GameState): Fact[] {
     if (!player.revealed || !player.role) continue;
     facts.push({ k: "role", who: player.id, role: player.role });
     facts.push({ k: "trueFaction", who: player.id, faction: player.faction });
+    if (player.faction !== "evil" && staysHome(player.role)) {
+      for (const archive of state.archives) {
+        if (archive.aliveAtStart.includes(player.id)) facts.push({ k: "visits", night: archive.night, who: player.id, tos: [] });
+      }
+    }
   }
   return facts;
 }

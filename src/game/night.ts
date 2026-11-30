@@ -4,6 +4,7 @@ import {
   apparentSuspiciousOfRole,
   factionOfRole,
   flipFaction,
+  staysHome,
 } from "./roles.ts";
 import { intentPhrase, speak } from "./speech.ts";
 import type {
@@ -64,7 +65,7 @@ export function resolveNight(input: {
   };
   const bySeat = (a: string, b: string) => seatOf(players, a) - seatOf(players, b);
 
-  const killer = players.find((person) => person.id === input.killerId);
+  const killer = players.find((person) => person.id === input.killerId && person.alive && person.faction === "evil");
   const suppressed = new Set<string>();
   if (input.suppressKill) {
     for (const player of players) {
@@ -457,7 +458,7 @@ function spokenSpeech(
   }
   if (factionOfRole(player.role) !== "evil") return truth;
   const scripted = scenario.lies?.[`${player.id}:${night}`];
-  if (scripted) return { night, actorId: player.id, formatRole: scripted.formatRole, kind: scripted.kind };
+  if (scripted && scripted.formatRole === player.claim) return { night, actorId: player.id, formatRole: scripted.formatRole, kind: scripted.kind };
   return generateLie(player, scenario, night, players, aliveAtStart, visits, outcomeFor, killerId);
 }
 
@@ -589,7 +590,7 @@ function intentForKiller(
 ): Intent {
   if (suppressed) return { actorId: killer.id, seat: killer.seat, type: "idle", targets: [], cancelled: false };
   const script = scenario.scripts?.[`${killer.id}:${night}`];
-  if (script) return { actorId: killer.id, seat: killer.seat, type: script.type, targets: script.targets ?? [], cancelled: false };
+  if (script?.type === "kill" || script?.type === "idle") return { actorId: killer.id, seat: killer.seat, type: script.type, targets: script.targets ?? [], cancelled: false };
   const target = pickVictim(players, alive, killer.id);
   if (!target) return { actorId: killer.id, seat: killer.seat, type: "idle", targets: [], cancelled: false };
   return { actorId: killer.id, seat: killer.seat, type: "kill", targets: [target], cancelled: false };
@@ -604,7 +605,10 @@ function intentForRole(
   killerIntent: Intent | null,
 ): Intent {
   const script = scenario.scripts?.[`${player.id}:${night}`];
-  if (script) return { actorId: player.id, seat: player.seat, type: script.type, targets: script.targets ?? [], cancelled: false };
+  if (script && (!staysHome(player.role) || script.type === "idle" || (player.role === "veteran" && script.type === "alert"))) {
+    const targets = player.role === "disguiser" ? (script.targets ?? []).filter((id) => players.find((person) => person.id === id)?.role !== "bystander") : script.targets ?? [];
+    return { actorId: player.id, seat: player.seat, type: script.type, targets, cancelled: false };
+  }
   const ring = livingRing(players, player.id, alive);
   const one = (type: IntentType, target?: string): Intent => ({
     actorId: player.id,
@@ -666,6 +670,20 @@ function intentForRole(
     default:
       return one("idle");
   }
+}
+
+export function reissueDisguise(person: PlayerState, scenario: Scenario, players: PlayerState[], archives: NightArchive[]): Statement[] {
+  const nameOf = (id: string) => {
+    const seat = players.find((player) => player.id === id)?.seat;
+    return seat === undefined ? id : `${seat}号`;
+  };
+  return archives.filter((archive) => archive.aliveAtStart.includes(person.id)).map((archive) => {
+    const { night, aliveAtStart, visits, killerId, deaths } = archive;
+    const scripted = scenario.lies?.[`${person.id}:${night}`];
+    if (scripted?.formatRole === person.claim) return speak({ ...scripted, night, actorId: person.id }, nameOf);
+    const outcomeFor = (id: string) => deaths.some((death) => death.id === id && death.cause !== "veteran") ? "died" : "none";
+    return speak(generateLie(person, scenario, night, players, new Set(aliveAtStart), visits, outcomeFor, killerId ?? null), nameOf);
+  });
 }
 
 function roleIntent(role: RoleId): IntentType {

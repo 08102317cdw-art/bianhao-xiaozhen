@@ -6,12 +6,13 @@ import { ROLE_GUIDE } from "./game/role-guide.ts";
 import { factionLabel, factionOfRole, roleDef, roleName, ROLE_ORDER } from "./game/roles.ts";
 import { campaign, chapters, tutorial } from "./game/scenarios.ts";
 import { customCaseError, defaultCustomCase, type CustomCaseDraft } from "./game/skirmish.ts";
-import { loadSave, writeSave, type SaveData } from "./game/storage.ts";
+import { loadSave, saveWithMatch, writeSave, type SaveData } from "./game/storage.ts";
 import type { Faction, GameState, RoleId, Scenario } from "./game/types.ts";
 import { Play } from "./ui/Play.tsx";
 import { RoleGlyph } from "./ui/glyphs.tsx";
 import { AudioButton, AudioSettings } from "./ui/AudioSettings.tsx";
 import { readSoundPreference, TownAudio, writeSoundPreference, type AudioVolumes } from "./audio.ts";
+import { clickCue } from "./interaction-audio.ts";
 import { CaseSketch } from "./ui/SketchArt.tsx";
 import { CustomCase } from "./ui/CustomCase.tsx";
 import { CampaignMap } from "./ui/CampaignMap.tsx";
@@ -39,6 +40,7 @@ export default function App() {
   const [volumes, setVolumes] = useState(readSoundPreference);
   const [utility, setUtility] = useState<"audio" | "updates" | null>(null);
   const [audio] = useState(() => new TownAudio(volumes));
+  const lastVolumeCue = useRef(0);
 
   useEffect(() => {
     writeSave(save);
@@ -46,13 +48,21 @@ export default function App() {
 
   useEffect(() => {
     const activate = () => audio.activate();
+    const playClick = (event: MouseEvent) => {
+      audio.activate();
+      const cue = clickCue(event.target);
+      if (cue) audio.interact(cue);
+    };
+    const closeDialog = () => audio.interact("close");
     const visibilityChanged = () => audio.setVisible(!document.hidden);
     window.addEventListener("pointerdown", activate);
-    window.addEventListener("click", activate);
+    document.addEventListener("click", playClick, true);
+    document.addEventListener("cancel", closeDialog, true);
     document.addEventListener("visibilitychange", visibilityChanged);
     return () => {
       window.removeEventListener("pointerdown", activate);
-      window.removeEventListener("click", activate);
+      document.removeEventListener("click", playClick, true);
+      document.removeEventListener("cancel", closeDialog, true);
       document.removeEventListener("visibilitychange", visibilityChanged);
       audio.dispose();
     };
@@ -64,6 +74,11 @@ export default function App() {
 
   function changeVolumes(next: AudioVolumes) {
     audio.setVolumes(next);
+    const now = performance.now();
+    if (now - lastVolumeCue.current > 65) {
+      lastVolumeCue.current = now;
+      audio.interact("adjust");
+    }
     writeSoundPreference(next);
     setVolumes(next);
   }
@@ -71,15 +86,7 @@ export default function App() {
   const soundControl = <AudioButton audible={volumes.music > 0 || volumes.effects > 0} onOpen={() => setUtility("audio")} />;
 
   function remember(game: GameState, firstNight = false) {
-    setSave((current) => ({
-      ...current,
-      tutorialDone: current.tutorialDone || (game.scenario.id === "tutorial" && game.status === "won"),
-      completed:
-        game.status === "won" && game.scenario.mode !== "skirmish" && !current.completed.includes(game.scenario.id)
-          ? [...current.completed, game.scenario.id]
-          : current.completed,
-      match: game.status === "playing" ? game : null,
-    }));
+    setSave((current) => saveWithMatch(current, game));
     setRoute({ name: "game", game, firstNight });
   }
 
@@ -184,6 +191,7 @@ export default function App() {
           onBack={() => setRoute({ name: route.scenario.mode === "skirmish" ? "custom" : "map" })}
           onStart={() => start(route.scenario)}
           onOpenRole={setCodexRole}
+          audio={audio}
         />
       ) : null}
       {activeRole ? (
@@ -200,7 +208,7 @@ export default function App() {
               <div><dt>发动时机</dt><dd>{activeRole.timing}</dd></div>
               <div><dt>能力</dt><dd>{activeRole.blurb}</dd></div>
               <div><dt>口供示例</dt><dd>{roleGuide?.example ?? activeRole.testimony}</dd></div>
-              <div><dt>伪装辨别</dt><dd>{activeRole.fake}</dd></div>
+              {activeRole.id !== "bystander" ? <div><dt>伪装辨别</dt><dd>{activeRole.fake}</dd></div> : null}
             </dl>
           </div>
           {roleGuide ? <section className="role-clarifier"><h3>容易混淆</h3><strong>{roleGuide.question}</strong><p>{roleGuide.answer}</p></section> : null}
@@ -334,11 +342,12 @@ function CodexScreen({ save, onOpenRole, onOpenRule, onResume }: {
   );
 }
 
-function Briefing({ scenario, onBack, onStart, onOpenRole }: {
+function Briefing({ scenario, onBack, onStart, onOpenRole, audio }: {
   scenario: Scenario;
   onBack: () => void;
   onStart: () => void;
   onOpenRole: (role: RoleId) => void;
+  audio: TownAudio;
 }) {
   const campaignIndex = campaign.findIndex((level) => level.id === scenario.id);
   const artIndex = scenario.id === tutorial.id ? 0 : campaignIndex < 0 ? null : campaignIndex + 1;
@@ -350,7 +359,7 @@ function Briefing({ scenario, onBack, onStart, onOpenRole }: {
       className="case-briefing"
       code={code}
       onDismiss={onBack}
-      actions={<><button className="btn ghost" type="button" onClick={onBack}>返回</button><button className="btn go" type="button" onClick={onStart}>开始游戏</button></>}
+      actions={<><button className="btn ghost" type="button" data-sound="close" onClick={onBack}>返回</button><button className="btn go" type="button" data-sound="phase" onClick={onStart}>开始游戏</button></>}
     >
       <div className="briefing-overview">
         <div className="briefing-art" aria-hidden="true">
@@ -362,7 +371,7 @@ function Briefing({ scenario, onBack, onStart, onOpenRole }: {
         </details>
       </div>
       <p className="briefing-quota">第 2 日可问询 {scenario.inquiriesPerDay} 人{scenario.mode === "campaign" ? " · 第 3 日起每日 3 人" : ""}</p>
-      <BriefingRoster players={scenario.players} onOpenRole={onOpenRole} />
+      <BriefingRoster players={scenario.players} onOpenRole={onOpenRole} audio={audio} />
     </ShellSheet>
   );
 }
@@ -389,6 +398,7 @@ function ShellSheet({ title, onDismiss, actions, children, className, code, back
     <dialog
       ref={ref}
       className={className ? `shell-sheet ${className}` : "shell-sheet"}
+      data-sound="backdrop"
       aria-labelledby={titleId}
       aria-describedby={backdropHint ? hintId : undefined}
       onCancel={(event) => { event.preventDefault(); onDismiss(); }}
@@ -400,12 +410,12 @@ function ShellSheet({ title, onDismiss, actions, children, className, code, back
             {code ? <span className="case-briefing-code">{code}</span> : null}
             <h2 id={titleId}>{title}</h2>
           </div>
-          <button className="shell-sheet-close" type="button" aria-label="关闭窗口" onClick={onDismiss}>×</button>
+          <button className="shell-sheet-close" type="button" data-sound="close" aria-label="关闭窗口" onClick={onDismiss}>×</button>
         </header>
         <div className="shell-sheet-content">{children}</div>
         {actions ? <footer className="shell-sheet-actions">{actions}</footer> : null}
       </div>
-      {backdropHint ? <button id={hintId} className="sheet-backdrop-hint" type="button" onClick={onDismiss}>{backdropHint}</button> : null}
+      {backdropHint ? <button id={hintId} className="sheet-backdrop-hint" type="button" data-sound="close" onClick={onDismiss}>{backdropHint}</button> : null}
     </dialog>
   );
 }

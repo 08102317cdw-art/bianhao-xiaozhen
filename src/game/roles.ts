@@ -105,10 +105,10 @@ export const ROLES: Record<RoleId, RoleDef> = {
     id: "bystander",
     name: "荣誉镇民",
     faction: "town",
-    blurb: "没有夜技。警长觉得不可疑，线人判为城镇。",
+    blurb: "始终属于城镇，其他角色不能冒称这个身份。没有夜间能力，也不会外出访问。",
     timing: "无",
     testimony: "第N夜 没出门",
-    fake: "黑手党常伪装成这个身份。",
+    fake: "揭示后可确认是城镇。其他人的口供仍可能谎称他是黑手党或中立。",
   },
   veteran: {
     id: "veteran",
@@ -235,6 +235,18 @@ export function roleName(id: RoleId): string {
 
 export function factionOfRole(id: RoleId): Faction {
   return ROLES[id].faction;
+}
+
+export function roleClaim(role: RoleId, claimed?: RoleId): RoleId {
+  if (role === "bystander") return role;
+  const claim = claimed ?? (role === "scrambler" ? "inspector" : role);
+  return claim === "bystander" ? "watcher" : claim;
+}
+
+export function staysHome(role: RoleId, leadsAttack = false): boolean {
+  if (leadsAttack) return false;
+  return role === "bystander" || role === "scapegoat" || role === "scrambler"
+    || role === "mafioso" || role === "godfather" || role === "veteran";
 }
 
 export function apparentFactionOfRole(role: RoleId, leadsAttack = false): Faction {

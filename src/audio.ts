@@ -1,5 +1,6 @@
 import { renderTownScore, type SoundScene } from "./score.ts";
 import { playSting, type Sting } from "./stings.ts";
+import { makeInteractionSample, type InteractionCue } from "./interaction-audio.ts";
 
 export type SoundCue = "file" | "night" | "attack" | "dawn" | "seal" | Sting;
 export type AudioVolumes = { music: number; effects: number };
@@ -77,6 +78,8 @@ export class TownAudio {
   #buffers = new Map<string, Promise<AudioBuffer>>();
   #scores = new Map<SoundScene, Promise<AudioBuffer>>();
   #loops = new Map<SoundScene, AudioBuffer>();
+  #interactions = new Map<InteractionCue, AudioBuffer>();
+  #interactionTimes = new Map<InteractionCue, number>();
   #scene: SoundScene = "town";
   #volumes: AudioVolumes;
   #ducked = false;
@@ -162,6 +165,32 @@ export class TownAudio {
     else void context.resume().then(run).catch(() => {});
   }
 
+  interact(cue: InteractionCue) {
+    if (!this.#volumes.effects || document.hidden) return;
+    this.activate();
+    const context = this.#context;
+    const output = this.#effects;
+    if (!context || !output) return;
+    const run = () => {
+      if (this.#context !== context || context.state !== "running" || !this.#volumes.effects || document.hidden) return;
+      const now = context.currentTime;
+      if (now - (this.#interactionTimes.get(cue) ?? -1) < 0.045) return;
+      this.#interactionTimes.set(cue, now);
+      let buffer = this.#interactions.get(cue);
+      if (!buffer) {
+        buffer = makeInteractionSample(context, cue);
+        this.#interactions.set(cue, buffer);
+      }
+      const source = context.createBufferSource();
+      source.buffer = buffer;
+      source.connect(output);
+      source.onended = () => source.disconnect();
+      source.start();
+    };
+    if (context.state === "running") run();
+    else void context.resume().then(run).catch(() => {});
+  }
+
   dispose() {
     this.#request++;
     if (this.#context) void this.#context.close().catch(() => {});
@@ -174,6 +203,8 @@ export class TownAudio {
     this.#buffers.clear();
     this.#scores.clear();
     this.#loops.clear();
+    this.#interactions.clear();
+    this.#interactionTimes.clear();
   }
 
   #openContext() {

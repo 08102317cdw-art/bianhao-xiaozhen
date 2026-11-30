@@ -19,7 +19,7 @@ function prepare(id: string, ask: string[]): GameState {
 describe("logical uniqueness", () => {
   const cases: { id: string; ask: string[] }[] = [
     { id: "tutorial", ask: ["s1", "s2", "s3"] },
-    { id: "c1", ask: ["s1", "s2"] },
+    { id: "c1", ask: ["s2", "s3"] },
     { id: "c2", ask: ["s1", "s2", "s4"] },
     { id: "c3", ask: ["s1", "s3", "s4", "s5"] },
     { id: "c4", ask: ["s1", "s2", "s3", "s4", "s5"] },

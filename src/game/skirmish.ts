@@ -83,7 +83,7 @@ function buildCase({ id, seed, title, roles, inquiries }: {
   inquiries: number;
 }, rng = mulberry32(seed)): Scenario {
   const names = shuffle(rng, NAMES).slice(0, roles.length);
-  const townRoles = roles.filter((r) => factionOfRole(r) === "town");
+  const townRoles = roles.filter((r) => factionOfRole(r) === "town" && r !== "bystander");
   const players: ScenarioPlayer[] = roles.map((role, index) => {
     const player: ScenarioPlayer = {
       id: `s${index + 1}`,
@@ -91,7 +91,7 @@ function buildCase({ id, seed, title, roles, inquiries }: {
       name: names[index] ?? `镇民${index + 1}`,
       role,
     };
-    if (factionOfRole(role) === "evil") player.claim = pick(rng, townRoles.length ? townRoles : ["bystander"]);
+    if (factionOfRole(role) === "evil") player.claim = pick(rng, townRoles.length ? townRoles : ["watcher"]);
     return player;
   });
   return {
