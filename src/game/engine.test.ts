@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { findConflicts, publicBundles } from "./conflicts.ts";
-import { acknowledgeReveal, createGame, dismissDawn, execute, inquire, spare, toJudgement } from "./game.ts";
+import { deckTallies, findConflicts, publicBundles } from "./conflicts.ts";
+import { acknowledgeReveal, createGame, dismissDawn, execute, inquire, inquiryLimit, spare, toJudgement } from "./game.ts";
 import { campaign, tutorial } from "./scenarios.ts";
 import { createSkirmish } from "./skirmish.ts";
 import type { RoleId, Scenario, ScenarioPlayer } from "./types.ts";
@@ -127,6 +127,21 @@ describe("night resolution", () => {
     expect(game.archives[0]?.blocked).toContain("s3");
     expect(game.archives[0]?.visits.some((v) => v.who === "s3")).toBe(false);
     expect(game.truth.s3?.[0]?.text).toContain("被拦住");
+  });
+
+  it("lets the earlier blocker interrupt a later block before it visits", () => {
+    const game = createGame(scene([
+      seat("s1", "consort", "doctor"), seat("s2", "consort", "watcher"),
+      seat("s3", "watcher"), seat("s4", "godfather"), seat("s5", "bystander"),
+    ], { scripts: {
+      "s1:1": { type: "block", targets: ["s2"] },
+      "s2:1": { type: "block", targets: ["s3"] },
+      "s3:1": { type: "watch", targets: ["s5"] },
+      "s4:1": { type: "idle" },
+    } }));
+    expect(game.archives[0]?.blocked).toEqual(["s2"]);
+    expect(game.archives[0]?.visits).toEqual([{ who: "s1", to: "s2" }, { who: "s3", to: "s5" }]);
+    expect(game.truth.s3?.[0]?.text).toContain("观察[5号]");
   });
 
   it("reads the godfather as town and not suspicious, while the bounty sees evil", () => {
@@ -312,7 +327,10 @@ describe("night resolution", () => {
       seat("s4", "doctor"),
       seat("s5", "godfather", "bystander"),
       seat("s6", "consort", "doctor"),
-    ], { scripts: { "s5:1": { type: "idle" }, "s6:1": { type: "idle" } } }));
+    ], { scripts: {
+      "s5:1": { type: "idle" }, "s6:1": { type: "idle" },
+      "s5:2": { type: "kill", targets: ["s2"] }, "s6:2": { type: "block", targets: ["s3"] },
+    } }));
     expect(game.deaths).toHaveLength(0);
     game = dismissDawn(game);
     game = execute(toJudgement(game), "s1");
@@ -328,6 +346,22 @@ describe("night resolution", () => {
     game = execute(toJudgement(game), "s1");
     expect(game.status).toBe("lost");
     expect(game.endReason).toContain("处刑");
+  });
+
+  it("reports a claimed role even when it has no place in the deck", () => {
+    const game = inquire(dismissDawn(createGame(scene([
+      seat("s1", "godfather", "doctor"), seat("s2", "bystander"), seat("s3", "watcher"), seat("s4", "tracker"),
+    ]))), "s1");
+    expect(deckTallies(game).find((row) => row.role === "doctor")).toMatchObject({ deck: 0, claims: 1, overflow: true });
+  });
+
+  it("uses separate opening and later query limits without changing a custom limit", () => {
+    const scenario = campaign[3]!;
+    const dayTwo = dismissDawn(createGame(scenario));
+    const dayThree = dismissDawn(spare(toJudgement(dayTwo)));
+    expect(dayTwo.inquiriesLeft).toBe(5);
+    expect(dayThree.inquiriesLeft).toBe(3);
+    expect(inquiryLimit({ ...scenario, mode: "skirmish" }, 2)).toBe(5);
   });
 });
 

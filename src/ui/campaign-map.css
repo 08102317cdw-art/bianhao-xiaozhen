@@ -66,15 +66,16 @@
   z-index: -1;
   display: grid;
   place-items: center;
-  inset: 8% 2% 13% auto;
-  width: 59%;
+  inset: 2.5% 1% 4% auto;
+  width: 64%;
   color: #253a38;
   background:
     radial-gradient(circle, #203e3522 1px, transparent 1.1px) 0 0 / 6px 6px,
     #cccab4;
-  clip-path: polygon(14% 7%, 92% 0, 100% 81%, 86% 95%, 1% 100%, 0 29%);
+  clip-path: polygon(11% 0, 94% 0, 100% 13%, 100% 95%, 2% 100%, 0 25%);
   transition: transform 240ms ease, background-color 240ms ease;
 }
+.chapter-cover-city img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: cover; object-position: center 52%; }
 .chapter-cover-city::after {
   content: "";
   position: absolute;
@@ -86,7 +87,7 @@
   opacity: .85;
 }
 .chapter-city-drawing { width: 93%; max-height: 100%; --ink-accent: #9c4938; }
-.chapter-cover-copy { position: relative; display: grid; justify-items: start; max-width: 53%; }
+.chapter-cover-copy { position: relative; display: grid; justify-items: start; max-width: 47%; }
 .chapter-tab {
   padding: 4px 13px 4px 8px;
   color: #fff0e2;
@@ -174,7 +175,7 @@
 }
 .chapter-back:hover { background: #3b514a; }
 .chapter-cover-open { min-height: clamp(147px, 26vw, 211px); margin-bottom: 13px; padding-block: 15px; }
-.chapter-cover-open .chapter-cover-city { inset-block: 7% 5%; width: 55%; }
+.chapter-cover-open .chapter-cover-city { inset-block: 3% 4%; width: 61%; }
 .chapter-cover-open .chapter-city-drawing { max-height: clamp(110px, 23vw, 185px); }
 .chapter-cover-open h1 { font-size: clamp(1.64rem, 6.5vw, 3.1rem); }
 .chapter-cover-open .chapter-count { margin-top: 8px; }
@@ -323,12 +324,14 @@
 @media (max-width: 580px) {
   .shell-width.campaign-shell { width: calc(100% - 22px); }
   .campaign-index-head { margin-bottom: 13px; }
-  .chapter-cover { padding-inline: 15px; min-height: 198px; }
+  .chapter-cover { padding: 7px 8px 12px; min-height: auto; gap: 10px; }
   .chapter-cover-copy { max-width: 56%; }
-  .chapter-cover-city { inset-block-end: 17%; width: 55%; }
+  .chapter-cover-city, .chapter-cover-open .chapter-cover-city { position: relative; inset: auto; width: 100%; aspect-ratio: 1.65; clip-path: polygon(0 0, 93% 0, 100% 16%, 100% 95%, 0 100%); }
+  .chapter-cover-copy { padding: 0 7px 4px; }
+  .chapter-cover-open .chapter-cover-city { aspect-ratio: 2.3; }
   .chapter-district { font-size: .81rem; }
   .chapter-open-action { bottom: 9px; right: 6px; }
-  .chapter-cover-open { min-height: 144px; }
+  .chapter-cover-open { min-height: auto; }
   .case-route-stop { padding-inline: 4px; }
   .case-ticket { width: min(70%, 335px); }
   .campaign-shortcuts { gap: 7px; margin-top: 16px; }

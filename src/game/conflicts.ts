@@ -324,8 +324,8 @@ export function deckTallies(state: GameState): TallyRow[] {
       claims.set(player.claim, (claims.get(player.claim) ?? 0) + 1);
     }
   }
-  const roles = [...deck.keys()];
-  return roles.map((role) => {
+  const roles = new Set([...deck.keys(), ...confirmed.keys(), ...claims.keys()]);
+  return [...roles].map((role) => {
     const d = deck.get(role) ?? 0;
     const c = confirmed.get(role) ?? 0;
     const k = claims.get(role) ?? 0;

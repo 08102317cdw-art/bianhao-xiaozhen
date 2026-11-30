@@ -158,7 +158,7 @@ export default function App() {
               onCustom={openCustomCase}
             />
           ) : (
-            <CodexScreen onOpenRole={setCodexRole} onOpenRule={setRuleId} onResume={continueMatch ? resume : undefined} />
+            <CodexScreen save={save} onOpenRole={setCodexRole} onOpenRule={setRuleId} onResume={continueMatch ? resume : undefined} />
           )}
         </>
       )}
@@ -264,32 +264,47 @@ function afterWin(
   return { label: "下一关", run: () => start(next) };
 }
 
-function CodexScreen({ onOpenRole, onOpenRule, onResume }: {
+function CodexScreen({ save, onOpenRole, onOpenRule, onResume }: {
+  save: SaveData;
   onOpenRole: (id: RoleId) => void;
   onOpenRule: (title: string) => void;
   onResume?: () => void;
 }) {
+  const [category, setCategory] = useState<"roles" | "rules" | "achievements">("roles");
+  const finishedCases = campaign.filter((item) => save.completed.includes(item.id)).length;
+  const achievements = [
+    { title: "入门调查员", task: "完成教学", earned: save.tutorialDone },
+    { title: "第一份结案报告", task: "通关任一主线案件", earned: finishedCases > 0 },
+    ...chapters.map((chapter) => ({
+      title: `${chapter.title} · 结案`,
+      task: `通关第 ${chapter.number} 章全部案件`,
+      earned: chapter.scenarios.every((item) => save.completed.includes(item.id)),
+    })),
+  ];
   return (
     <main className="shell-width shell-main codex-view">
       <header className="codex-intro">
         <h1>图鉴</h1>
-        <p>查询镇规、职业技能与可能的伪装。</p>
         {onResume ? <button className="btn ghost" type="button" onClick={onResume}>继续本局</button> : null}
       </header>
-      <section className="codex-section" aria-labelledby="codex-rules-title">
-        <h2 id="codex-rules-title">镇规</h2>
+      <nav className="codex-categories" aria-label="图鉴分类">
+        <button type="button" aria-pressed={category === "roles"} onClick={() => setCategory("roles")}><RoleGlyph role="journalist" />角色图鉴</button>
+        <button type="button" aria-pressed={category === "rules"} onClick={() => setCategory("rules")}><RoleGlyph role="inspector" />规则详解</button>
+        <button type="button" aria-pressed={category === "achievements"} onClick={() => setCategory("achievements")}><RoleGlyph role="sheriff" />成就收集</button>
+      </nav>
+      {category === "rules" ? <section className="codex-section" aria-label="规则详解">
         <div className="codex-entries codex-rules">
           {RULES.map((rule) => (
             <button key={rule.title} type="button" className="codex-entry" onClick={() => onOpenRule(rule.title)}>
-              <span className="codex-icon"><RoleGlyph role={rule.title === "胜负" ? "sheriff" : rule.title === "问询" ? "inspector" : rule.title === "黑夜" ? "medium" : "confirmer"} /></span>
+              <span className="codex-icon"><RoleGlyph role={rule.icon} /></span>
               <strong>{rule.title}</strong>
             </button>
           ))}
         </div>
-      </section>
-      {factions.map((faction) => (
+      </section> : null}
+      {category === "roles" ? factions.map((faction) => (
         <section key={faction} className={`codex-section is-${faction}`} aria-labelledby={`codex-${faction}-title`}>
-          <h2 id={`codex-${faction}-title`}>{factionLabel(faction)}</h2>
+          <h2 id={`codex-${faction}-title`}>{factionLabel(faction)} <span className="codex-faction-count">{ROLE_ORDER.filter((id) => factionOfRole(id) === faction).length} 角色</span></h2>
           <div className="codex-entries">
             {ROLE_ORDER.filter((id) => factionOfRole(id) === faction).map((id) => (
               <button key={id} type="button" className="codex-entry" onClick={() => onOpenRole(id)}>
@@ -299,7 +314,17 @@ function CodexScreen({ onOpenRole, onOpenRule, onResume }: {
             ))}
           </div>
         </section>
-      ))}
+      )) : null}
+      {category === "achievements" ? <section className="codex-section" aria-label="成就收集">
+        <h2>已解锁 {achievements.filter((entry) => entry.earned).length} / {achievements.length}</h2>
+        <ul className="achievement-list">
+          {achievements.map((entry) => <li className="codex-entry" key={entry.title} data-earned={entry.earned}>
+            <span className="codex-icon"><RoleGlyph role="sheriff" /></span>
+            <span className="codex-role-text"><strong>{entry.title}</strong><small>{entry.task}</small></span>
+            <span className="achievement-state">{entry.earned ? "已解锁" : "未解锁"}</span>
+          </li>)}
+        </ul>
+      </section> : null}
     </main>
   );
 }
@@ -331,6 +356,7 @@ function Briefing({ scenario, onBack, onStart, onOpenRole }: {
           <p className="briefing-copy">{scenario.briefing}</p>
         </details>
       </div>
+      <p className="briefing-quota">第 2 日可问询 {scenario.inquiriesPerDay} 人{scenario.mode === "campaign" ? " · 第 3 日起每日 3 人" : ""}</p>
       <BriefingRoster players={scenario.players} onOpenRole={onOpenRole} />
     </ShellSheet>
   );

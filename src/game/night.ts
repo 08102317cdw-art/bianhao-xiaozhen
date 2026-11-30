@@ -26,6 +26,7 @@ interface Intent {
   type: IntentType;
   targets: string[];
   cancelled: boolean;
+  blockApplied?: boolean;
 }
 
 interface Attack {
@@ -66,7 +67,7 @@ export function resolveNight(input: {
   const suppressed = new Set<string>();
   if (input.suppressKill) {
     for (const player of players) {
-      if (aliveAtStart.has(player.id) && player.faction === "evil" && !input.scenario.scripts?.[`${player.id}:${night}`]) {
+      if (aliveAtStart.has(player.id) && player.faction === "evil") {
         suppressed.add(player.id);
       }
     }
@@ -92,8 +93,18 @@ export function resolveNight(input: {
   }
 
   const blocked = new Set<string>();
+  const completedBlocks = new Set<string>();
   for (const intent of intents) {
-    if (intent.type === "block" && intent.targets[0]) blocked.add(intent.targets[0]);
+    if (intent.type !== "block") continue;
+    if (blocked.has(intent.actorId)) {
+      intent.cancelled = true;
+      continue;
+    }
+    const target = intent.targets[0];
+    completedBlocks.add(intent.actorId);
+    if (!target) continue;
+    intent.blockApplied = !completedBlocks.has(target);
+    if (intent.blockApplied) blocked.add(target);
   }
   for (const intent of intents) {
     if (blocked.has(intent.actorId) && intent.type !== "block") intent.cancelled = true;
@@ -292,7 +303,7 @@ function trueSpeech(
   },
 ): SpeechInput {
   const base = { night: ctx.night, actorId: player.id, formatRole: player.role };
-  if (ctx.blocked.has(player.id) && intent?.type !== "block") {
+  if (ctx.blocked.has(player.id) && (!intent || intent.cancelled)) {
     return {
       ...base,
       kind: { type: "blocked", intent: intentPhrase(intent?.type ?? "idle", intent?.targets ?? [], ctx.nameOf) },
@@ -390,7 +401,7 @@ function trueSpeech(
     case "block": {
       const target = intent.targets[0];
       if (!target) return { ...base, kind: { type: "idle" } };
-      return { ...base, kind: { type: "block", target } };
+      return { ...base, kind: { type: "block", target, applied: intent.blockApplied } };
     }
     case "consig": {
       const target = intent.targets[0];
@@ -577,9 +588,9 @@ function intentForKiller(
   alive: Set<string>,
   suppressed: boolean,
 ): Intent {
+  if (suppressed) return { actorId: killer.id, seat: killer.seat, type: "idle", targets: [], cancelled: false };
   const script = scenario.scripts?.[`${killer.id}:${night}`];
   if (script) return { actorId: killer.id, seat: killer.seat, type: script.type, targets: script.targets ?? [], cancelled: false };
-  if (suppressed) return { actorId: killer.id, seat: killer.seat, type: "idle", targets: [], cancelled: false };
   const target = pickVictim(players, alive, killer.id);
   if (!target) return { actorId: killer.id, seat: killer.seat, type: "idle", targets: [], cancelled: false };
   return { actorId: killer.id, seat: killer.seat, type: "kill", targets: [target], cancelled: false };
