@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import type { SoundCue, TownAudio } from "../audio.ts";
 import { deckTallies, findConflicts, publicBundles } from "../game/conflicts.ts";
 import {
   acknowledgeCoach, acknowledgeReveal, dismissDawn, execute, executeBlock,
@@ -86,9 +87,11 @@ function byDay(log: LogEntry[]) {
 }
 
 export function Play({
-  game, onChange, onHelp, onExit, onPause, onRestart, onNext, showOpening,
+  game, audio, soundControl, onChange, onHelp, onExit, onPause, onRestart, onNext, showOpening,
 }: {
   game: GameState;
+  audio: TownAudio;
+  soundControl: ReactNode;
   onChange: (next: GameState) => void;
   onHelp: () => void;
   onExit: () => void;
@@ -104,6 +107,8 @@ export function Play({
   const [reviewing, setReviewing] = useState(false);
   const drag = useRef<DragState | null>(null);
   const timeline = useRef<HTMLDivElement>(null);
+  const lastCue = useRef("");
+  const heardEntries = useRef(game.log.length);
   const focusPlayer = game.players.find((player) => player.id === focus) ?? game.players[0];
   const review = reviewing && game.modal === "end";
   const selected = focusPlayer ? cardView(focusPlayer, review) : null;
@@ -128,6 +133,21 @@ export function Play({
     return item.leftTitle.startsWith(seat) || item.rightTitle.startsWith(seat);
   }).slice(0, 2) : [];
   const confirmed = focusPlayer && (focusPlayer.revealed || review) ? (game.truth[focusPlayer.id] ?? []) : [];
+
+  useEffect(() => {
+    audio.setDucked(!!cutscene || (game.modal === "dawn"));
+    const cue: SoundCue | null = cutscene?.stage ?? (game.modal === "dawn" ? "dawn" : game.modal === "reveal" || game.modal === "end" ? "seal" : null);
+    const cueKey = `${game.nightsResolved}:${cutscene?.stage ?? game.modal}`;
+    if (cue && lastCue.current !== cueKey) {
+      lastCue.current = cueKey;
+      audio.play(cue);
+    }
+  }, [audio, cutscene, game.modal, game.nightsResolved]);
+
+  useEffect(() => {
+    if (game.log.length > heardEntries.current && game.log.at(-1)?.kind === "inquiry") audio.play("file");
+    heardEntries.current = game.log.length;
+  }, [audio, game.log]);
 
   useEffect(() => {
     if (!cutscene) return;
@@ -274,6 +294,7 @@ export function Play({
             <button className="btn ghost" type="button" onClick={() => applyNight(spare(game))}>跳过</button>
           </> : null}
           {review ? <button className="btn go" type="button" autoFocus onClick={() => setReviewing(false)}>返回结算</button> : null}
+          {soundControl}
         </div>
       </footer>
 
