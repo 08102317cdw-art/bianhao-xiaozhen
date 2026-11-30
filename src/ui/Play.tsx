@@ -197,8 +197,11 @@ export function Play({
     board.current?.querySelector(`[data-seat="${person.seat}"]`)?.scrollIntoView({ block: "nearest" });
   }, [focus, cutscene, game.players]);
 
+  const musicScene = game.modal === "end" && game.status === "won" ? "win" : cutscene || isDawn ? "night" : "match";
+  useEffect(() => { audio.setScene(musicScene); }, [audio, musicScene]);
+
   useEffect(() => {
-    audio.setDucked(!!cutscene || isDawn || game.modal === "reveal" || game.modal === "end");
+    audio.setDucked(!!cutscene || isDawn || game.modal === "reveal" || (game.modal === "end" && game.status !== "won"));
     const cue = effectCue({
       cutscene,
       dawn: isDawn,
