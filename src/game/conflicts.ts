@@ -74,14 +74,6 @@ export function publicBundles(state: GameState): Bundle[] {
         facts: stmts.flatMap((s) => s.facts),
       });
     }
-    if (player.revealed) {
-      bundles.push({
-        id: `truth:${player.id}`,
-        title: `${player.seat}号的实录`,
-        trusted: true,
-        facts: (state.truth[player.id] ?? []).flatMap((s) => s.facts),
-      });
-    }
   }
   bundles.push({ id: "iron", title: "铁证", trusted: true, facts: ironFacts(state) });
   return bundles;
@@ -175,16 +167,16 @@ export function findConflicts(bundles: Bundle[], nameOf: (id: string) => string)
 
   clashGroup(
     tagged.filter((t) => t.fact.k === "appFaction"),
-    (f) => (f.k === "appFaction" ? f.who : ""),
+    (f) => (f.k === "appFaction" ? `${f.night ?? 0}|${f.who}` : ""),
     (f) => (f.k === "appFaction" ? f.faction : ""),
-    (who) => `对${nameOf(who)}的阵营判读不一致。`,
+    (key) => `对${nameOf(key.split("|")[1]!)}的阵营判读不一致。`,
     clash,
   );
   clashGroup(
     tagged.filter((t) => t.fact.k === "appSus"),
-    (f) => (f.k === "appSus" ? f.who : ""),
+    (f) => (f.k === "appSus" ? `${f.night ?? 0}|${f.who}` : ""),
     (f) => (f.k === "appSus" ? String(f.suspicious) : ""),
-    (who) => `对${nameOf(who)}是否可疑，两份审视不一致。`,
+    (key) => `对${nameOf(key.split("|")[1]!)}是否可疑，两份审视不一致。`,
     clash,
   );
   clashGroup(

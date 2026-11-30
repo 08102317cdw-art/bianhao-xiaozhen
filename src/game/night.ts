@@ -52,6 +52,7 @@ export function resolveNight(input: {
   scenario: Scenario;
   night: number;
   day: number;
+  killerId: string | null;
   suppressKill: boolean;
 }): NightResult {
   const players = input.players.map((p) => ({ ...p }));
@@ -63,7 +64,7 @@ export function resolveNight(input: {
   };
   const bySeat = (a: string, b: string) => seatOf(players, a) - seatOf(players, b);
 
-  const killer = activeKiller(players, aliveAtStart);
+  const killer = players.find((person) => person.id === input.killerId);
   const suppressed = new Set<string>();
   if (input.suppressKill) {
     for (const player of players) {
@@ -216,16 +217,16 @@ export function resolveNight(input: {
       cleans,
       outcomeFor,
       attacks,
+      killerId: input.killerId,
     });
     truth[player.id] = speak(trueInput, nameOf);
-    spoken[player.id] = speak(spokenSpeech(player, trueInput, input.scenario, night, players, aliveAtStart, visits, outcomeFor), nameOf);
+    spoken[player.id] = speak(spokenSpeech(player, trueInput, input.scenario, night, players, aliveAtStart, visits, outcomeFor, input.killerId), nameOf);
   }
 
   const deaths: DeathRecord[] = [];
   for (const death of preliminary) {
     const cleaned = cleans.get(death.id) === "wiped";
     const role = players.find((p) => p.id === death.id)?.role;
-    const words = cleaned ? undefined : (truth[death.id]?.text ?? "");
     const record: DeathRecord = {
       playerId: death.id,
       night,
@@ -235,7 +236,6 @@ export function resolveNight(input: {
       role,
       hostId: death.hostId,
       guardedId: death.guardedId,
-      lastWords: words,
     };
     deaths.push(record);
     const player = players.find((p) => p.id === death.id);
@@ -261,6 +261,7 @@ export function resolveNight(input: {
 
   const archive: NightArchive = {
     night,
+    killerId: input.killerId,
     aliveAtStart: [...aliveAtStart],
     visits,
     blocked: [...blocked],
@@ -300,6 +301,7 @@ function trueSpeech(
     cleans: Map<string, "wiped" | "miss" | "exposed">;
     outcomeFor: (id: string) => KillOutcome;
     attacks: Attack[];
+    killerId: string | null;
   },
 ): SpeechInput {
   const base = { night: ctx.night, actorId: player.id, formatRole: player.role };
@@ -328,7 +330,7 @@ function trueSpeech(
       const target = intent.targets[0];
       if (!target) return { ...base, kind: { type: "idle" } };
       const role = ctx.players.find((p) => p.id === target)?.role ?? "bystander";
-      return { ...base, kind: { type: "inspect", target, faction: apparentFactionOfRole(role) } };
+      return { ...base, kind: { type: "inspect", target, faction: apparentFactionOfRole(role, target === ctx.killerId) } };
     }
     case "track":
     case "journal": {
@@ -343,7 +345,7 @@ function trueSpeech(
       const target = intent.targets[0];
       if (!target) return { ...base, kind: { type: "idle" } };
       const role = ctx.players.find((p) => p.id === target)?.role ?? "bystander";
-      return { ...base, kind: { type: "sheriff", target, suspicious: apparentSuspiciousOfRole(role) } };
+      return { ...base, kind: { type: "sheriff", target, suspicious: apparentSuspiciousOfRole(role, target === ctx.killerId) } };
     }
     case "medium": {
       const target = intent.targets[0];
@@ -436,6 +438,7 @@ function spokenSpeech(
   aliveAtStart: Set<string>,
   visits: { who: string; to: string }[],
   outcomeFor: (id: string) => KillOutcome,
+  killerId: string | null,
 ): SpeechInput {
   if (player.role === "scrambler") {
     const scripted = scenario.lies?.[`${player.id}:${night}`];
@@ -449,13 +452,13 @@ function spokenSpeech(
       night,
       actorId: player.id,
       formatRole: "inspector",
-      kind: { type: "inspect", target, faction: flipFaction(apparentFactionOfRole(role)) },
+      kind: { type: "inspect", target, faction: flipFaction(apparentFactionOfRole(role, target === killerId)) },
     };
   }
   if (factionOfRole(player.role) !== "evil") return truth;
   const scripted = scenario.lies?.[`${player.id}:${night}`];
   if (scripted) return { night, actorId: player.id, formatRole: scripted.formatRole, kind: scripted.kind };
-  return generateLie(player, scenario, night, players, aliveAtStart, visits, outcomeFor);
+  return generateLie(player, scenario, night, players, aliveAtStart, visits, outcomeFor, killerId);
 }
 
 function generateLie(
@@ -466,6 +469,7 @@ function generateLie(
   aliveAtStart: Set<string>,
   visits: { who: string; to: string }[],
   outcomeFor: (id: string) => KillOutcome,
+  killerId: string | null,
 ): SpeechInput {
   const claim = player.claim;
   const base = { night, actorId: player.id, formatRole: claim };
@@ -476,7 +480,7 @@ function generateLie(
     const real = visits.find((v) => v.who === player.id);
     if (real && night === 1) {
       const role = players.find((p) => p.id === real.to)?.role ?? "bystander";
-      return { ...base, kind: { type: "inspect", target: real.to, faction: apparentFactionOfRole(role) } };
+      return { ...base, kind: { type: "inspect", target: real.to, faction: apparentFactionOfRole(role, real.to === killerId) } };
     }
   }
 
@@ -511,13 +515,13 @@ function generateLie(
       }
       if (!target) return { ...base, kind: { type: "idle" } };
       const role = players.find((p) => p.id === target)?.role ?? "bystander";
-      return { ...base, kind: { type: "inspect", target, faction: flipFaction(apparentFactionOfRole(role)) } };
+      return { ...base, kind: { type: "inspect", target, faction: flipFaction(apparentFactionOfRole(role, target === killerId)) } };
     }
     case "sheriff": {
       const target = rotate();
       if (!target) return { ...base, kind: { type: "idle" } };
       const role = players.find((p) => p.id === target)?.role ?? "bystander";
-      return { ...base, kind: { type: "sheriff", target, suspicious: !apparentSuspiciousOfRole(role) } };
+      return { ...base, kind: { type: "sheriff", target, suspicious: !apparentSuspiciousOfRole(role, target === killerId) } };
     }
     case "doctor": {
       let target = rotate(player.lastProtect);
@@ -573,11 +577,6 @@ function generateLie(
     default:
       return { ...base, kind: { type: "idle" } };
   }
-}
-
-function activeKiller(players: PlayerState[], alive: Set<string>): PlayerState | null {
-  const evils = players.filter((p) => alive.has(p.id) && p.faction === "evil").sort((a, b) => a.seat - b.seat);
-  return evils.find((p) => p.role === "godfather") ?? evils[0] ?? null;
 }
 
 function intentForKiller(

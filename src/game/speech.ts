@@ -28,7 +28,7 @@ export function speak(input: SpeechInput, nameOf: (id: string) => string): State
     case "idle": {
       visits([]);
       controlled(actorId, false);
-      text = `${n} 没出门`;
+      text = `${n}，我整晚没出门，没有访问任何人。`;
       break;
     }
     case "lurk": {
@@ -53,8 +53,8 @@ export function speak(input: SpeechInput, nameOf: (id: string) => string): State
         house: kind.house,
         visitors: kind.visitors,
       });
-      const seen = kind.visitors.length ? kind.visitors.map(nm).join("、") : "无人";
-      text = `${n} 观察${visit(kind.house)}：${seen}`;
+      const seen = kind.visitors.length ? `${kind.visitors.map(nm).join("、")}来过。` : "无人上门。";
+      text = `${n}，我观察${visit(kind.house)}的住处。除我之外，${seen}`;
       break;
     }
     case "protect": {
@@ -62,33 +62,33 @@ export function speak(input: SpeechInput, nameOf: (id: string) => string): State
       controlled(actorId, false);
       facts.push({ k: "killOutcome", night, who: kind.target, outcome: kind.outcome });
       if (kind.outcome === "stopped") {
-        text = `${n} 护理${visit(kind.target)}，挡住夜袭`;
+        text = `${n}，我护理${visit(kind.target)}，为这个人挡住夜袭。`;
       } else if (kind.outcome === "died") {
-        text = `${n} 护理${visit(kind.target)}，夜袭落下`;
+        text = `${n}，我去护理${visit(kind.target)}，但夜袭还是落在这个人身上。`;
       } else {
-        text = `${n} 护理${visit(kind.target)}，没有夜袭`;
+        text = `${n}，我护理${visit(kind.target)}。我照看的这个人没有遭到夜袭。`;
       }
       break;
     }
     case "inspect": {
       visits([kind.target]);
       controlled(actorId, false);
-      facts.push({ k: "appFaction", who: kind.target, faction: kind.faction });
-      text = `${n} 查${visit(kind.target)}：${factionLabel(kind.faction)}`;
+      facts.push({ k: "appFaction", night, who: kind.target, faction: kind.faction });
+      text = `${n}，我查了${visit(kind.target)}。在我的查验中，这个人显示为${factionLabel(kind.faction)}。`;
       break;
     }
     case "track": {
       visits([kind.target]);
       controlled(actorId, false);
       facts.push({ k: "visits", night, who: kind.target, tos: kind.tos });
-      text = `${n} 跟踪${visit(kind.target)}：${destPhrase(kind.tos, nm)}`;
+      text = `${n}，我跟踪${visit(kind.target)}。我看到的去向是：${destPhrase(kind.tos, nm)}。`;
       break;
     }
     case "sheriff": {
       visits([kind.target]);
       controlled(actorId, false);
-      facts.push({ k: "appSus", who: kind.target, suspicious: kind.suspicious });
-      text = `${n} 看${visit(kind.target)}：${kind.suspicious ? "可疑" : "不可疑"}`;
+      facts.push({ k: "appSus", night, who: kind.target, suspicious: kind.suspicious });
+      text = `${n}，我查访了${visit(kind.target)}。这个人在我当晚的判读中${kind.suspicious ? "可疑" : "不可疑"}。`;
       break;
     }
     case "medium-none": {
@@ -107,7 +107,7 @@ export function speak(input: SpeechInput, nameOf: (id: string) => string): State
       visits([kind.target]);
       controlled(actorId, false);
       facts.push({ k: "role", who: kind.target, role: kind.role });
-      text = `${n} 死者${visit(kind.target)}是${roleName(kind.role)}`;
+      text = `${n}，我调查了死者${visit(kind.target)}。查明的真实身份是${roleName(kind.role)}。`;
       break;
     }
     case "guard": {
@@ -126,7 +126,7 @@ export function speak(input: SpeechInput, nameOf: (id: string) => string): State
       visits([kind.target]);
       controlled(actorId, false);
       facts.push({ k: "role", who: kind.target, role: kind.role });
-      text = `${n} 验明${visit(kind.target)}：${roleName(kind.role)}`;
+      text = `${n}，我验明了${visit(kind.target)}的身份。此人的真实身份是${roleName(kind.role)}。`;
       break;
     }
     case "swap": {
@@ -159,7 +159,7 @@ export function speak(input: SpeechInput, nameOf: (id: string) => string): State
       visits([kind.target]);
       controlled(actorId, false);
       facts.push({ k: "visits", night, who: kind.target, tos: kind.tos });
-      text = `${n} 采访${visit(kind.target)}：${destPhrase(kind.tos, nm)}`;
+      text = `${n}，我采访了${visit(kind.target)}。我打听到的当晚去向是：${destPhrase(kind.tos, nm)}。`;
       break;
     }
     case "kill": {
@@ -237,14 +237,13 @@ export function describeDeath(death: DeathRecord, players: PlayerState[]): strin
     const cause = death.cause === "veteran" ? "反杀" : "夜袭";
     return `${who} ${cause} · 身份被抹去`;
   }
-  const line = death.lastWords?.split("\n")[0] ?? "";
   if (death.cause === "veteran") {
-    return `${who} 反杀于${seatOf(players, death.hostId)} · ${role}${line ? `\n${line}` : ""}`;
+    return `${who} 反杀于${seatOf(players, death.hostId)} · ${role}`;
   }
   if (death.cause === "bodyguard") {
-    return `${who} 挡刀护${seatOf(players, death.guardedId)} · 保镖${line ? `\n${line}` : ""}`;
+    return `${who} 挡刀护${seatOf(players, death.guardedId)} · 保镖`;
   }
-  return `${who} 夜袭 · ${role}${line ? `\n${line}` : ""}`;
+  return `${who} 夜袭 · ${role}`;
 }
 
 export function intentPhrase(

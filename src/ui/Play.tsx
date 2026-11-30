@@ -108,7 +108,6 @@ export function Play({
     const seat = `${focusPlayer.seat}号`;
     return item.leftTitle.startsWith(seat) || item.rightTitle.startsWith(seat);
   }).slice(0, 2) : [];
-  const confirmed = focusPlayer && (focusPlayer.revealed || review) ? (game.truth[focusPlayer.id] ?? []) : [];
 
   useEffect(() => {
     audio.setDucked(!!cutscene || isDawn);
@@ -264,9 +263,6 @@ export function Play({
                 {round.peaceful ? <article className="flow-entry" data-kind="dawn"><h4>平安夜</h4><p>这一夜无人遇害。</p></article> : null}
                 {round.notices.map((notice) => <article className="flow-entry" data-kind="dawn" data-selected={notice.personId === focusPlayer?.id} key={notice.personId}>
                   <h4><BoardSymbol name="moon" />{notice.seat} 号 · 死亡公布</h4>
-                  <p>{notice.identity}</p>
-                  {notice.role ? <p>{notice.role.blurb}</p> : null}
-                  {notice.evidence ? <p className="dawn-evidence">{notice.evidence}</p> : null}
                   <p className="death-cause">死因 · {notice.cause}</p>
                 </article>)}
               </> : round.entries.map(({ source, claim, claimText, lines, repeated }, index) => {
@@ -279,10 +275,6 @@ export function Play({
               })}
             </section>;
           })}
-          {focusPlayer && confirmed.length ? <section className="focus-record" aria-label="已公示的真实行动">
-            <h3><BoardSymbol name="verified" />{focusPlayer.seat} 号 · 真实行动</h3>
-            {confirmed.map((item) => <p key={item.night}>{item.text}</p>)}
-          </section> : null}
           {!isDawn && (overflow || conflictsHere.length) ? <section className="conflict-log" aria-label="交叉核对">
             <h3><BoardSymbol name="alert" />交叉核对</h3>
             {overflow ? <p>{overflow.name} 超出名册</p> : null}
@@ -387,7 +379,7 @@ export function Play({
             <div className="end-grid">
               {game.players.map((person) => <article key={person.id}>
                 <RoleCard faction={person.faction} role={person.role} seat={person.seat} dead={!person.alive} label={roleName(person.role)} />
-                <small>{roleName(person.claim) === roleName(person.role) ? "自称属实" : `伪装${roleName(person.claim)}`}</small>
+                {person.testimonyNight > 0 ? <small>{person.claim === person.role ? "自称属实" : `伪装${roleName(person.claim)}`}</small> : null}
               </article>)}
             </div>
             <div className="sheet-actions">

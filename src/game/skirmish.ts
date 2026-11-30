@@ -63,7 +63,7 @@ function buildSkirmish(seed: number): Scenario {
   const size = 5 + Math.floor(rng() * 3);
   const evilCount = size >= 7 ? 2 : 1;
   const neutralCount = size >= 6 ? 1 : 0;
-  const roles: RoleId[] = ["godfather"];
+  const roles: RoleId[] = ["mafioso"];
   while (roles.length < evilCount) roles.push(draw(rng, EXTRA_EVIL, roles));
   if (neutralCount) roles.push(pick(rng, NEUTRAL));
   roles.push("watcher");

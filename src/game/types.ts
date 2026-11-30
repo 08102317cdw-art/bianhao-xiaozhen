@@ -51,8 +51,8 @@ export type KillOutcome = "stopped" | "none" | "died";
 export type Fact =
   | { k: "visits"; night: number; who: string; tos: string[] }
   | { k: "watch"; night: number; watcher: string; house: string; visitors: string[] }
-  | { k: "appFaction"; who: string; faction: Faction }
-  | { k: "appSus"; who: string; suspicious: boolean }
+  | { k: "appFaction"; who: string; faction: Faction; night?: number }
+  | { k: "appSus"; who: string; suspicious: boolean; night?: number }
   | { k: "role"; who: string; role: RoleId }
   | { k: "trueFaction"; who: string; faction: Faction }
   | { k: "killOutcome"; night: number; who: string; outcome: KillOutcome }
@@ -135,6 +135,7 @@ export interface Scenario {
   seed: number;
   players: ScenarioPlayer[];
   scripts?: Record<string, ScriptedAction>;
+  initialKillerId?: string;
   lies?: Record<string, LieBody>;
   tutorial?: TutorialStep[];
 }
@@ -175,6 +176,7 @@ export interface PlayerState {
 export interface NightArchive {
   night: number;
   aliveAtStart: string[];
+  killerId?: string | null;
   visits: { who: string; to: string }[];
   blocked: string[];
   deaths: { id: string; cause: DeathCause; cleaned: boolean; hostId?: string; guardedId?: string }[];
@@ -201,6 +203,7 @@ export interface GameState {
   inquiriesLeft: number;
   inquiredToday: string[];
   nightsResolved: number;
+  killerId?: string | null;
   players: PlayerState[];
   archives: NightArchive[];
   truth: Record<string, Statement[]>;

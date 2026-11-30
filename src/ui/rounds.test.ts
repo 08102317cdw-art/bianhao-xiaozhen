@@ -26,7 +26,8 @@ describe("night announcements", () => {
       { ...first, playerId: opening.players.find((p) => p.id !== first.playerId)!.id },
     ];
     const reports = nightNotices(deaths, opening.players);
-    expect(reports[0]).toMatchObject({ role: null, evidence: undefined });
+    expect(reports[0]).not.toHaveProperty("role");
+    expect(JSON.stringify(reports)).not.toContain("不应显示的行动");
     const [during] = roundTimeline(opening, reports, 1, true);
     expect(during).toMatchObject({ period: "night", notices: [reports[0]] });
     const [after] = roundTimeline(dismissDawn(opening), reports, 0, true);
@@ -35,7 +36,7 @@ describe("night announcements", () => {
 });
 
 describe("custom cases", () => {
-  const draft: CustomCaseDraft = { title: "高架下", seed: "3092", inquiries: 2, roles: ["watcher", "doctor", "bystander", "godfather"] };
+  const draft: CustomCaseDraft = { title: "高架下", seed: "3092", inquiries: 2, roles: ["watcher", "doctor", "bystander", "mafioso"] };
 
   it("keeps the configured roster and query limit, with deterministic seating", () => {
     const first = createCustomCase(draft);
@@ -46,7 +47,7 @@ describe("custom cases", () => {
   });
 
   it("rejects rosters without an opposing faction", () => {
-    const invalid = { ...draft, roles: draft.roles.filter((role) => role !== "godfather").concat("doctor") };
+    const invalid = { ...draft, roles: draft.roles.filter((role) => role !== "mafioso").concat("doctor") };
     expect(customCaseError(invalid)).toBe("至少加入一名黑手党角色。");
     expect(() => createCustomCase(invalid)).toThrow(RangeError);
   });
