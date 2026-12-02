@@ -1,4 +1,5 @@
 import { resolveNight } from "./night.ts";
+import { dealScenario, freshSeed, mulberry32 } from "./deal.ts";
 import { factionLabel, factionOfRole, roleClaim, roleName } from "./roles.ts";
 import { describeDeath } from "./speech.ts";
 import { normalizeKillerScenario, selectKiller } from "./killer.ts";
@@ -13,8 +14,19 @@ import type {
   TutorialStep,
 } from "./types.ts";
 
-export function createGame(source: Scenario): GameState {
-  const scenario = normalizeKillerScenario(source);
+export function createGame(source: Scenario, seed?: number): GameState {
+  if (!source.dealMode) return openCase(normalizeKillerScenario(source));
+  const firstSeed = seed ?? (source.dealMode === "seeded" ? source.seed : freshSeed());
+  const retry = mulberry32(firstSeed);
+  let game = openCase(dealScenario(source, firstSeed));
+  // 排除镇长尚未得到一次行动机会就已经结束的开局。
+  for (let attempt = 0; game.status !== "playing" && attempt < 64; attempt++) {
+    game = openCase(dealScenario(source, Math.floor(retry() * 1000000000)));
+  }
+  return game;
+}
+
+function openCase(scenario: Scenario): GameState {
   const players = scenario.players
     .slice()
     .sort((a, b) => a.seat - b.seat)
@@ -176,13 +188,16 @@ export function inquire(state: GameState, id: string): GameState {
   const player = state.players.find((p) => p.id === id);
   if (!player) return state;
   const stmts = (state.spoken[id] ?? []).filter((s) => s.night <= state.nightsResolved);
+  const previous = state.log.findLast((entry) => entry.kind === "inquiry" && entry.playerId === id);
+  const heard = new Set(previous?.text.split("\n").slice(1));
+  const fresh = stmts.filter((statement) => !heard.has(statement.text));
   const text = `${player.name}自称${roleName(player.claim)}。\n${stmts.map((s) => s.text).join("\n")}`;
   return syncTutorial({
     ...state,
     players: state.players.map((p) => (p.id === id ? { ...p, revealed: p.revealed || p.role === "bystander", testimonyNight: state.nightsResolved } : p)),
     inquiriesLeft: state.inquiriesLeft - 1,
     inquiredToday: [...state.inquiredToday, id],
-    log: [...state.log, { kind: "inquiry", day: state.day, playerId: id, text }],
+    log: [...state.log, { kind: "inquiry", day: state.day, playerId: id, text, testimony: fresh.length ? fresh : stmts.slice(-1) }],
   });
 }
 
@@ -303,6 +318,8 @@ function syncTutorial(state: GameState): GameState {
 }
 
 function stepSatisfied(step: TutorialStep, state: GameState): boolean {
+  if (step.kind === "inquire" && !step.playerId) return state.log.some((entry) => entry.kind === "inquiry");
+  if (step.kind === "execute" && !step.playerId) return state.log.some((entry) => entry.kind === "execution" || entry.kind === "spare");
   if (step.kind === "inquire" && step.playerId) {
     const player = state.players.find((p) => p.id === step.playerId);
     return !!player && (player.testimonyNight > 0 || player.revealed);

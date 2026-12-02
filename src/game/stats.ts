@@ -1,4 +1,5 @@
 import type { DeathCause, PlayerState } from "./types.ts";
+import { gameStorage } from "../platform.ts";
 
 const KEY = "bianhao-xiaozhen:level-stats";
 
@@ -23,7 +24,7 @@ function whole(value: unknown): number {
   return typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
 }
 
-export function readLevelStats(storage: StatsStorage | null = defaultStorage()): Record<string, LevelRecord> {
+export function readLevelStats(storage: StatsStorage | null = gameStorage()): Record<string, LevelRecord> {
   return readFile(storage).levels;
 }
 
@@ -31,7 +32,7 @@ export function recordLevelResult(
   levelId: string,
   won: boolean,
   matchId: string,
-  storage: StatsStorage | null = defaultStorage(),
+  storage: StatsStorage | null = gameStorage(),
 ): LevelRecord {
   const file = readFile(storage);
   const current = file.levels[levelId] ?? emptyRecord();
@@ -71,14 +72,6 @@ export function victoryRemark(record: LevelRecord, clean: boolean): string {
   if (record.streak >= 3) return "连着几局都没有冤枉人。";
   if (record.games > 1 && record.wins === record.games) return "这一关目前还没输过。";
   return "这一刀落得很准。";
-}
-
-function defaultStorage(): StatsStorage | null {
-  try {
-    return globalThis.localStorage ?? null;
-  } catch {
-    return null;
-  }
 }
 
 function readFile(storage: StatsStorage | null): StatsFile {

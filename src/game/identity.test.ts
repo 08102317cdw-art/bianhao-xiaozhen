@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createGame, dismissDawn, spare, toJudgement } from "./game.ts";
-import { campaign } from "./scenarios.ts";
+import { campaign } from "./fixtures/scenarios.ts";
 import { createSkirmish } from "./skirmish.ts";
 import { focusAfterDeaths, shownIdentity } from "./identity.ts";
 import type { DeathRecord, PlayerState } from "./types.ts";

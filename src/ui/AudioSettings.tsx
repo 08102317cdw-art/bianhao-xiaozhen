@@ -24,7 +24,7 @@ export function AudioSettings({ volumes, onChange }: { volumes: AudioVolumes; on
   return (
     <div className="audio-settings">
       <VolumeSlider label="背景音乐" value={volumes.music} onChange={(music) => onChange({ ...volumes, music })} />
-      <VolumeSlider label="音效" value={volumes.effects} onChange={(effects) => onChange({ ...volumes, effects })} />
+      <VolumeSlider label="音效与配音" value={volumes.effects} onChange={(effects) => onChange({ ...volumes, effects })} />
     </div>
   );
 }

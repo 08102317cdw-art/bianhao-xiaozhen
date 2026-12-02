@@ -1,7 +1,10 @@
 import { memberRole, normalizeKillerScenario } from "./killer.ts";
+import { gameStorage } from "../platform.ts";
 import { reissueDisguise } from "./night.ts";
+import { nightRandom } from "./deal.ts";
+import { speak } from "./speech.ts";
 import { factionLabel, roleClaim, roleName, ROLE_ORDER } from "./roles.ts";
-import { campaign } from "./scenarios.ts";
+import { campaign, scenarioById } from "./scenarios.ts";
 import { customCaseLimits, type CustomCaseDraft } from "./skirmish.ts";
 import type { GameState, Statement } from "./types.ts";
 
@@ -40,11 +43,17 @@ export function saveWithMatch(save: SaveData, game: GameState): SaveData {
 
 export function loadSave(): SaveData {
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = gameStorage()?.getItem(KEY);
     if (!raw) return emptySave();
     const parsed = JSON.parse(raw) as Partial<SaveData>;
     if (parsed.version !== 1) return emptySave();
     const match = parsed.match && isGame(parsed.match) ? upgradeHonorableClaims(upgradeMatch(parsed.match)) : null;
+    if (match) limitUnheardSightings(match);
+    if (match && !match.scenario.dealMode) {
+      const template = scenarioById(match.scenario.id);
+      match.scenario = { ...match.scenario, dealMode: "random", scripts: undefined, lies: undefined, tutorial: template?.tutorial };
+      if (template?.tutorial) match.tutorialStep = match.log.some((entry) => entry.kind === "inquiry") ? 2 : 0;
+    }
     const savedDraft = parsed.customCase;
     const draft = savedDraft && Array.isArray(savedDraft.roles) ? { ...savedDraft, roles: savedDraft.roles.map(memberRole) } : undefined;
     return {
@@ -61,11 +70,33 @@ export function loadSave(): SaveData {
 }
 
 export function writeSave(data: SaveData): void {
-  localStorage.setItem(KEY, JSON.stringify(data));
+  gameStorage()?.setItem(KEY, JSON.stringify(data));
 }
 
 function isGame(value: GameState): boolean {
   return Boolean(value && value.scenario && Array.isArray(value.players) && value.players.length > 0 && value.phase);
+}
+
+function limitUnheardSightings(match: GameState) {
+  const nameOf = (id: string) => {
+    const player = match.players.find((p) => p.id === id);
+    return player ? `${player.seat}号` : id;
+  };
+  for (const player of match.players) {
+    for (const book of [match.truth, match.spoken]) {
+      const statements = book[player.id] ?? [];
+      for (const [index, statement] of statements.entries()) {
+        if (statement.night <= player.testimonyNight) continue;
+        const old = statement.facts.find((f) => f.k === "watch");
+        if (!old) continue;
+        // 只从这份旧口供原来点名的人里抽取。假证词也只使用自己的内容。
+        const draw = nightRandom(match.scenario.seed, old.night, player.seat, 4)();
+        const visitor = old.visitors[Math.floor(draw * old.visitors.length)];
+        statements[index] = speak({ actorId: player.id, night: old.night, formatRole: statement.formatRole,
+          kind: { type: "watch", house: old.house, visitor } }, nameOf);
+      }
+    }
+  }
 }
 
 function upgradeMatch(match: GameState): GameState {
@@ -112,7 +143,7 @@ function ensureMatchId(match: GameState): GameState {
 }
 
 function upgradeHonorableClaims(game: GameState): GameState {
-  const fakes = new Set(game.players.filter((player) => player.claim === "bystander" && player.role !== "bystander").map((player) => player.id));
+  const fakes = new Set(game.players.filter((player) => player.claim !== roleClaim(player.role, player.claim)).map((player) => player.id));
   const confirmed = game.players.filter((player) => player.role === "bystander" && player.testimonyNight > 0 && !player.revealed);
   if (!fakes.size && !confirmed.length) return game;
   const authored = game.scenario.mode === "campaign" ? campaign.find((level) => level.id === game.scenario.id) : undefined;
@@ -140,7 +171,7 @@ function upgradeHonorableClaims(game: GameState): GameState {
     if (entry.kind !== "inquiry" || !entry.playerId || !fakes.has(entry.playerId)) return entry;
     const person = players.find((player) => player.id === entry.playerId)!;
     const lines = spoken[person.id]?.filter((statement) => statement.night <= entry.day).map((statement) => statement.text) ?? [];
-    return { ...entry, text: [`${person.name}自称${roleName(person.claim)}。`, ...lines].join("\n") };
+    return { ...entry, testimony: undefined, text: [`${person.name}自称${roleName(person.claim)}。`, ...lines].join("\n") };
   });
   return { ...game, scenario, players, spoken, log };
 }

@@ -6,43 +6,34 @@ interface Tone {
   dur: number;
   gain: number;
   type: OscillatorType;
-  slide?: number;
   pan?: number;
 }
 
 const stings: Record<Sting, { level: number; noise: boolean; notes: Tone[] }> = {
   correct: {
-    level: 0.92,
+    level: 0.78,
     noise: true,
     notes: [
-      { at: 0, freq: 523.25, dur: 0.16, gain: 0.22, type: "triangle" },
-      { at: 0.045, freq: 659.25, dur: 0.18, gain: 0.2, type: "triangle", pan: -0.25 },
-      { at: 0.09, freq: 783.99, dur: 0.26, gain: 0.22, type: "triangle", pan: 0.28 },
-      { at: 0.13, freq: 1046.5, dur: 0.34, gain: 0.16, type: "sine", slide: 1318.5 },
-      { at: 0.2, freq: 1567.98, dur: 0.18, gain: 0.07, type: "sine", pan: 0.4 },
+      { at: 0, freq: 261.63, dur: 0.15, gain: 0.22, type: "triangle" },
+      { at: 0.055, freq: 329.63, dur: 0.20, gain: 0.17, type: "triangle", pan: -0.15 },
+      { at: 0.125, freq: 392, dur: 0.26, gain: 0.18, type: "sine", pan: 0.18 },
     ],
   },
   celebrate: {
-    level: 0.84,
+    level: 0.63,
     noise: false,
     notes: [
-      { at: 0, freq: 196, dur: 1.15, gain: 0.07, type: "sine" },
-      { at: 0.02, freq: 261.63, dur: 0.28, gain: 0.16, type: "triangle", pan: -0.3 },
-      { at: 0.16, freq: 329.63, dur: 0.28, gain: 0.16, type: "triangle", pan: 0.2 },
-      { at: 0.3, freq: 392, dur: 0.3, gain: 0.17, type: "triangle", pan: -0.15 },
-      { at: 0.46, freq: 523.25, dur: 0.36, gain: 0.18, type: "triangle", pan: 0.25 },
-      { at: 0.64, freq: 659.25, dur: 0.4, gain: 0.14, type: "sine" },
-      { at: 0.86, freq: 523.25, dur: 0.42, gain: 0.12, type: "triangle", pan: -0.35 },
-      { at: 0.86, freq: 659.25, dur: 0.42, gain: 0.1, type: "sine", pan: 0.15 },
-      { at: 0.86, freq: 783.99, dur: 0.48, gain: 0.11, type: "triangle", pan: 0.35 },
+      { at: 0, freq: 196, dur: 0.21, gain: 0.12, type: "sine" },
+      { at: 0.06, freq: 261.63, dur: 0.21, gain: 0.18, type: "triangle", pan: -0.15 },
+      { at: 0.14, freq: 523.25, dur: 0.26, gain: 0.14, type: "sine", pan: 0.12 },
     ],
   },
   miss: {
     level: 0.55,
     noise: false,
     notes: [
-      { at: 0, freq: 311.13, dur: 0.22, gain: 0.1, type: "sine", slide: 174.61 },
-      { at: 0.03, freq: 155.56, dur: 0.2, gain: 0.06, type: "triangle" },
+      { at: 0, freq: 233.08, dur: 0.16, gain: 0.15, type: "triangle" },
+      { at: 0.075, freq: 155.56, dur: 0.24, gain: 0.13, type: "sine" },
     ],
   },
 };
@@ -65,7 +56,6 @@ function voice(context: AudioContext, destination: AudioNode, when: number, note
   const envelope = context.createGain();
   osc.type = note.type;
   osc.frequency.setValueAtTime(note.freq, start);
-  if (note.slide) osc.frequency.exponentialRampToValueAtTime(note.slide, stop);
   envelope.gain.setValueAtTime(0.0001, start);
   envelope.gain.exponentialRampToValueAtTime(note.gain, start + Math.min(0.02, note.dur / 3));
   envelope.gain.exponentialRampToValueAtTime(0.0001, stop);

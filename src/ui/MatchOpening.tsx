@@ -1,10 +1,13 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import type { SeatFace } from "../game/identity.ts";
+import type { TownAudio } from "../audio.ts";
 import { RoleCard } from "./glyphs.tsx";
 import type { NightNotice } from "./rounds.ts";
+import { StreetPlayback, type Address } from "./StreetScene.tsx";
+import { dawnFrames } from "./street-replay.ts";
 import "./match-opening.css";
 
-export const dealDuration = 1760;
+export const dealDuration = 1880;
 
 function seatRect(board: HTMLElement | null, seat: number) {
   return board?.querySelector(`[data-seat="${seat}"] .rcard`)?.getBoundingClientRect();
@@ -54,11 +57,12 @@ export function CardDeal({ board, seats, onSkip }: {
       <div className="deal-cards" aria-hidden="true">
         {targets.map(({ seat, rect }, index) => {
           const bias = index % 2 ? 1 : -1;
+          const spread = index - (targets.length - 1) / 2;
           const style = {
-            "--deal-spread": `${(index - (targets.length - 1) / 2) * 24}px`,
-            "--deal-lift": `${Math.abs(index - (targets.length - 1) / 2) * 8}px`,
-            "--deal-swerve": `${bias * (35 + index * 4)}px`,
-            "--deal-angle": `${bias * (9 + index * 2)}deg`,
+            "--deal-spread": `${spread * Math.min(21, 155 / targets.length)}px`,
+            "--deal-lift": `${Math.abs(spread) * 2.4}px`,
+            "--deal-swerve": `${bias * (40 + index * 1.8)}px`,
+            "--deal-angle": `${bias * (10 + index * .8)}deg`,
             "--deal-x": `${rect.x + rect.width / 2}px`,
             "--deal-y": `${rect.y + rect.height / 2}px`,
             "--card-width": `${rect.width}px`,
@@ -66,17 +70,25 @@ export function CardDeal({ board, seats, onSkip }: {
             "--deal-delay": `${index * 18}ms`,
           } as CSSProperties;
           return <div className="deal-card" key={seat} style={style}>
-            <RoleCard faction="unknown" role="unknown" seat={seat} />
+            <div className="deal-flip">
+              <div className="deal-back"><svg viewBox="0 0 50 68" aria-hidden="true">
+                <path d="m25 4 19 29-19 31L6 33Z M25 11l14 22-14 24-14-24Z"/>
+                <circle cx="25" cy="33" r="9"/><path d="m18 34 7-8 8 8m-13-2v7h10v-7m-6 6v-4h3v4M20 17h10m-10 33h10"/>
+              </svg></div>
+              <div className="deal-face"><RoleCard faction="unknown" role="unknown" seat={seat}/></div>
+            </div>
           </div>;
         })}
       </div>
-      <button type="button" autoFocus className="btn ghost deal-skip" onClick={onSkip}>跳过洗牌</button>
+      <button type="button" data-sound="skip" autoFocus className="btn ghost deal-skip" onClick={onSkip}>跳过洗牌</button>
     </OpeningDialog>
   );
 }
 
-export function DawnNotice({ board, night, notice, identity, progress, endReason, onConfirm }: {
+export function DawnNotice({ audio, board, houses, night, notice, identity, progress, endReason, onConfirm }: {
+  audio: TownAudio;
   board: RefObject<HTMLDivElement | null>;
+  houses: Address[];
   night: number;
   notice: NightNotice | undefined;
   identity?: SeatFace;
@@ -86,6 +98,7 @@ export function DawnNotice({ board, night, notice, identity, progress, endReason
 }) {
   const titleId = useId();
   const anchor = useRef<HTMLDivElement>(null);
+  const frames = useMemo(() => dawnFrames(night, notice), [night, notice]);
   useLayoutEffect(() => {
     if (!notice || !anchor.current) return;
     const element = anchor.current;
@@ -103,6 +116,7 @@ export function DawnNotice({ board, night, notice, identity, progress, endReason
           <p>第 {night} 夜{progress ? ` · ${progress}` : ""}</p>
           <h2 id={titleId}>{notice ? "死亡公布" : "平安夜"}</h2>
         </header>
+        <StreetPlayback audio={audio} houses={houses} frames={frames}/>
         {notice ? <>
           <div className="death-card-anchor" ref={anchor} aria-hidden="true">
             <div className="death-card-travel">
@@ -114,11 +128,10 @@ export function DawnNotice({ board, night, notice, identity, progress, endReason
           </div>
           <div className="dawn-notice-paper">
             {identity?.role && identity.role !== "unknown" ? <p className="death-role">真实身份 · {identity.label}</p> : identity?.role === "unknown" ? <p className="death-role">公开身份已被抹去。</p> : null}
-            <p className="death-cause">死因 · {notice.cause}</p>
           </div>
-        </> : <p className="dawn-notice-paper">这一夜无人遇害。</p>}
+        </> : null}
         {endReason ? <p className="dawn-end">{endReason}</p> : null}
-        <button type="button" className="btn go dawn-confirm" onClick={onConfirm} autoFocus>确认</button>
+        <button type="button" data-sound="manual" className="btn go dawn-confirm" onClick={onConfirm} autoFocus>确认</button>
       </div>
     </OpeningDialog>
   );

@@ -2,11 +2,11 @@ import { describe, expect, it, vi } from "vitest";
 import { deckTallies, findConflicts, publicBundles } from "./conflicts.ts";
 import { acknowledgeReveal, createGame, dismissDawn, execute, inquire, inquiryLimit, spare, toJudgement } from "./game.ts";
 import { shownIdentity } from "./identity.ts";
-import { campaign, tutorial } from "./scenarios.ts";
+import { campaign, tutorial } from "./fixtures/scenarios.ts";
 import { createSkirmish } from "./skirmish.ts";
 import { selectKiller } from "./killer.ts";
 import { clearedForProgress, emptySave, loadSave, saveWithMatch } from "./storage.ts";
-import type { RoleId, Scenario, ScenarioPlayer } from "./types.ts";
+import type { Fact, RoleId, Scenario, ScenarioPlayer, Statement } from "./types.ts";
 
 function seat(id: string, role: RoleId, claim?: RoleId, extra?: Partial<ScenarioPlayer>): ScenarioPlayer {
   const seatNo = Number(id.slice(1));
@@ -28,6 +28,67 @@ function scene(players: ScenarioPlayer[], extra?: Partial<Scenario>): Scenario {
 }
 
 describe("night resolution", () => {
+  it("换门后多人可到同一户，房东只留一条足迹，两个观察者各自只认出一人", () => {
+    const base = scene([seat("s1", "swapper"), seat("s2", "bystander"), seat("s3", "bystander"),
+      seat("s4", "watcher"), seat("s5", "watcher"), seat("s6", "doctor"), seat("s7", "tracker"), seat("s8", "mafioso")], {
+      scripts: { "s1:1": { type: "swap", targets: ["s2", "s3"] }, "s4:1": { type: "watch", targets: ["s3"] },
+        "s5:1": { type: "watch", targets: ["s3"] }, "s6:1": { type: "protect", targets: ["s3"] },
+        "s7:1": { type: "track", targets: ["s1"] }, "s8:1": { type: "kill", targets: ["s3"] } },
+    });
+    const identified = new Set<string>();
+    let sawDifferent = false;
+    for (let seed = 0; seed < 32; seed++) {
+      const game = createGame({ ...base, seed });
+      const arrivals = game.archives[0]!.visits.filter((v) => v.to === "s2").map((v) => v.who);
+      expect(arrivals).toEqual(["s1", "s4", "s5", "s6", "s8"]);
+      expect(game.truth.s7![0]!.facts).toContainEqual({ k: "visits", night: 1, who: "s1", tos: ["s2"] });
+      const seen = ["s4", "s5"].map((id) => {
+        const statement = game.spoken[id]![0]!;
+        const fact = statement.facts.find((f) => f.k === "sighting")!;
+        expect(fact.house).toBe("s2");
+        expect(arrivals.filter((v) => v !== id)).toContain(fact.visitor);
+        expect(statement.text.match(/\d+号/g)).toHaveLength(2);
+        return fact.visitor!;
+      });
+      identified.add(seen[0]!);
+      sawDifferent ||= seen[0] !== seen[1];
+    }
+    expect(identified).toEqual(new Set(["s1", "s5", "s6", "s8"]));
+    expect(sawDifferent).toBe(true);
+  });
+
+  it("同户认出不同访客可以同时成立，留家、两地目击或独自守门的冲突可核验", () => {
+    const witness = (watcher: string, house: string, visitor?: string): Fact => ({ k: "sighting", night: 1, watcher, house, visitor });
+    const verify = (...facts: Fact[]) => findConflicts(facts.map((f, i) => ({ id: String(i), title: String(i), trusted: false, facts: [f] })), (id) => id);
+    const sighting = witness("甲", "一", "乙");
+    const arrived: Fact = { k: "visited", night: 1, who: "丙", to: "一" };
+    expect(verify(sighting, arrived, witness("丁", "一", "戊"))).toEqual([]);
+    expect(verify(sighting, { k: "visits", night: 1, who: "乙", tos: [] })).not.toEqual([]);
+    expect(verify(sighting, witness("丁", "二", "乙"))).not.toEqual([]);
+    expect(verify(witness("甲", "一"), arrived)).not.toEqual([]);
+    expect(verify(sighting, { k: "visits", night: 2, who: "乙", tos: ["二"] })).toEqual([]);
+  });
+
+  it("旧档已公开的多人目击保留原文，未问过的真假口供各自只认出一人", () => {
+    const game = dismissDawn(createGame(tutorial));
+    const old = (watcher: string, visitors: string[]): Statement => ({ formatRole: "watcher", night: 1, text: "旧版完整目击",
+      facts: [{ k: "watch", night: 1, watcher, house: "s4", visitors }] });
+    const published = old("s1", ["s2", "s3"]);
+    const asked = inquire(game, "s1");
+    asked.spoken.s1 = [published];
+    asked.truth.s3 = [old("s3", ["s1"])];
+    asked.spoken.s3 = [old("s3", ["s2"])];
+    vi.stubGlobal("localStorage", { getItem: () => JSON.stringify({ ...emptySave(), match: asked }) });
+    try {
+      const loaded = loadSave().match!;
+      expect(loaded.spoken.s1).toEqual([published]);
+      expect(loaded.truth.s3![0]!.text).toContain("认出了1号");
+      expect(loaded.spoken.s3![0]!.text).toContain("认出了2号");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("keeps honorary and other passive roles at home even with invalid visit scripts", () => {
     const first = createGame(scene([
       seat("s1", "bystander"),
@@ -201,7 +262,7 @@ describe("night resolution", () => {
     } }));
     expect(game.archives[0]?.blocked).toEqual(["s2"]);
     expect(game.archives[0]?.visits).toEqual([{ who: "s1", to: "s2" }, { who: "s3", to: "s5" }]);
-    expect(game.truth.s3?.[0]?.text).toContain("观察[5号]");
+    expect(game.truth.s3?.[0]?.facts).toContainEqual({ k: "sighting", watcher: "s3", night: 1, house: "s5", visitor: undefined });
   });
 
   it("reads the godfather as town and not suspicious, while the bounty sees evil", () => {

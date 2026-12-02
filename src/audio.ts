@@ -1,29 +1,50 @@
 import { renderTownScore, type SoundScene as OriginalSoundScene } from "./score.ts";
 import { playSting, type Sting } from "./stings.ts";
 import { makeInteractionSample, type InteractionCue } from "./interaction-audio.ts";
+import { gameStorage, platformAsset } from "./platform.ts";
 
 export type SoundScene = OriginalSoundScene | "night" | "win";
-export type SoundCue = "file" | "night" | "attack" | "dawn" | "seal" | Sting;
+export type SoundCue = "file" | "shuffle" | "night" | "attack" | "dawn" | "seal" | "footsteps" | "stamp" | Sting;
 export type AudioVolumes = { music: number; effects: number };
+export type VoiceClip = { url: string; start: number; duration: number; pause: number };
 
 const preferenceKey = "bianhao-xiaozhen:audio";
 const musicLevel = 0.42;
-const quietMusicLevel = 0.16;
+const quietMusicLevel = 0.10;
 const effectsLevel = 0.46;
 type FileCue = Exclude<SoundCue, Sting>;
-const effectLevels: Record<FileCue, number> = { file: 0.9, night: 0.8, attack: 0.62, dawn: 0.78, seal: 0.58 };
-const musicFiles: Record<SoundScene, string> = {
+const effectLevels: Record<FileCue, number> = {
+  file: .96, shuffle: .92, night: .73, attack: .54, dawn: .67, seal: .58, footsteps: .84, stamp: .62,
+};
+const musicFiles = (): Record<SoundScene, string> => import.meta.env.MODE === "astrocade" ? {
+  town: platformAsset("case-files"),
+  match: platformAsset("town_inquiry_score"),
+  night: platformAsset("town_night_score"),
+  win: platformAsset("case-closed"),
+} : {
   town: new URL("./assets/audio/case-files.mp3", import.meta.url).href,
   match: new URL("./assets/audio/cross-examination.mp3", import.meta.url).href,
   night: new URL("./assets/audio/night-stakeout.mp3", import.meta.url).href,
   win: new URL("./assets/audio/case-closed.mp3", import.meta.url).href,
 };
-const effects: Record<FileCue, string> = {
+const effects = (): Record<FileCue, string> => import.meta.env.MODE === "astrocade" ? {
+  file: platformAsset("town_folio_turn"),
+  shuffle: platformAsset("town_cards_riffle"),
+  night: platformAsset("town_night_door"),
+  attack: platformAsset("shutter"),
+  dawn: platformAsset("first-light"),
+  seal: platformAsset("case-seal"),
+  footsteps: platformAsset("town_night_steps"),
+  stamp: platformAsset("town_evidence_stamp"),
+} : {
   file: new URL("./assets/audio/file-card.mp3", import.meta.url).href,
+  shuffle: new URL("./assets/audio/cards-riffle.mp3", import.meta.url).href,
   night: new URL("./assets/audio/night-signal.mp3", import.meta.url).href,
   attack: new URL("./assets/audio/shutter.mp3", import.meta.url).href,
   dawn: new URL("./assets/audio/first-light.mp3", import.meta.url).href,
   seal: new URL("./assets/audio/case-seal.mp3", import.meta.url).href,
+  footsteps: new URL("./assets/audio/night-steps.mp3", import.meta.url).href,
+  stamp: new URL("./assets/audio/evidence-stamp.mp3", import.meta.url).href,
 };
 
 function volume(value: unknown) {
@@ -32,7 +53,7 @@ function volume(value: unknown) {
 
 export function readSoundPreference(): AudioVolumes {
   try {
-    const stored = localStorage.getItem(preferenceKey);
+    const stored = gameStorage()?.getItem(preferenceKey);
     if (stored === "off") return { music: 0, effects: 0 };
     if (stored && stored !== "on") {
       const values = JSON.parse(stored) as Partial<AudioVolumes> | null;
@@ -46,7 +67,7 @@ export function readSoundPreference(): AudioVolumes {
 
 export function writeSoundPreference(volumes: AudioVolumes) {
   try {
-    localStorage.setItem(preferenceKey, JSON.stringify(volumes));
+    gameStorage()?.setItem(preferenceKey, JSON.stringify(volumes));
   } catch {
     // Keep the setting for this session if storage is unavailable.
   }
@@ -94,6 +115,7 @@ export class TownAudio {
   #loadingScene: SoundScene | null = null;
   #finishedWin = false;
   #request = 0;
+  #finishVoice?: () => void;
 
   constructor(volumes: AudioVolumes) {
     this.#volumes = volumes;
@@ -123,6 +145,7 @@ export class TownAudio {
     if (context && this.#effects && volumes.effects !== previous.effects) {
       ramp(this.#effects, effectsLevel * volumes.effects / 100, context.currentTime, 0.08);
     }
+    if (!volumes.effects) this.#finishVoice?.();
     if ((!previous.music && volumes.music) || (!previous.effects && volumes.effects)) this.activate();
   }
 
@@ -140,11 +163,12 @@ export class TownAudio {
     if (ducked === this.#ducked) return;
     this.#ducked = ducked;
     if (this.#context && this.#music) {
-      ramp(this.#music, this.#musicVolume(), this.#context.currentTime, 0.3);
+      ramp(this.#music, this.#musicVolume(), this.#context.currentTime, ducked ? 0.15 : 0.42);
     }
   }
 
   setVisible(visible: boolean) {
+    if (!visible) this.#finishVoice?.();
     const context = this.#context;
     if (!context) return;
     if (visible) this.activate();
@@ -155,22 +179,136 @@ export class TownAudio {
     }
   }
 
-  play(cue: SoundCue) {
+  play(cue: SoundCue, seconds?: number): (() => void) | undefined {
     if (!this.#volumes.effects || document.hidden) return;
     this.activate();
     const context = this.#context;
     const output = this.#effects;
     if (!context || !output) return;
+    let cancelled = false;
+    let active: { source: AudioBufferSourceNode; level: GainNode } | undefined;
+    const started = performance.now();
+    const canStart = () => !cancelled && this.#context === context && context.state === "running"
+      && !!this.#volumes.effects && !document.hidden;
     const run = () => {
-      if (this.#context !== context || context.state !== "running" || !this.#volumes.effects || document.hidden) return;
+      if (!canStart()) return;
       if (cue === "correct" || cue === "celebrate" || cue === "miss") {
         try { playSting(cue, context, output); } catch { /* A missing synth node should not stop the match. */ }
         return;
       }
-      this.#playFile(cue, context, output);
+      void this.#buffer(effects()[cue], context).then((buffer) => {
+        if (!canStart() || performance.now() - started > 700) return;
+        const source = context.createBufferSource();
+        const level = context.createGain();
+        active = { source, level };
+        source.buffer = buffer;
+        level.gain.value = effectLevels[cue];
+        source.connect(level);
+        level.connect(output);
+        source.onended = () => {
+          active = undefined;
+          source.disconnect();
+          level.disconnect();
+        };
+        if (seconds && buffer.duration > seconds) {
+          const end = context.currentTime + seconds;
+          level.gain.setValueAtTime(effectLevels[cue], end - 0.08);
+          level.gain.linearRampToValueAtTime(0, end);
+          source.start(0, 0, seconds);
+        } else source.start();
+      }).catch(() => {});
     };
     if (context.state === "running") run();
     else void context.resume().then(run).catch(() => {});
+    return () => {
+      if (cancelled) return;
+      cancelled = true;
+      if (!active || context.state === "closed") return;
+      const now = context.currentTime;
+      ramp(active.level, 0, now, 0.035);
+      active.source.stop(now + 0.04);
+    };
+  }
+
+  playVoice(clips: readonly VoiceClip[], text: string, onEnd: () => void) {
+    this.#finishVoice?.();
+    if (!this.#volumes.effects || document.hidden) {
+      onEnd();
+      return;
+    }
+    let stopped = false;
+    let fallbackStarted = false;
+    let timer: number | undefined;
+    const sources: AudioBufferSourceNode[] = [];
+    let output: GainNode | undefined;
+    let speech: SpeechSynthesisUtterance | undefined;
+    const stop = () => {
+      if (stopped) return;
+      stopped = true;
+      window.clearTimeout(timer);
+      if (this.#finishVoice === finish) this.#finishVoice = undefined;
+      for (const source of sources) {
+        source.onended = null;
+        source.stop();
+        source.disconnect();
+      }
+      output?.disconnect();
+      if (speech) {
+        speech.onend = speech.onerror = null;
+        window.speechSynthesis.cancel();
+      }
+    };
+    const finish = () => {
+      if (stopped) return;
+      stop();
+      onEnd();
+    };
+    this.#finishVoice = finish;
+    const fallback = () => {
+      if (stopped || fallbackStarted) return;
+      fallbackStarted = true;
+      window.clearTimeout(timer);
+      if (!window.speechSynthesis || !window.SpeechSynthesisUtterance || !text) return finish();
+      speech = new SpeechSynthesisUtterance(text);
+      speech.lang = "zh-CN";
+      speech.volume = .8 * this.#volumes.effects / 100;
+      speech.onend = speech.onerror = finish;
+      timer = window.setTimeout(finish, 5000 + 350 * text.length);
+      window.speechSynthesis.speak(speech);
+    };
+
+    this.activate();
+    const context = this.#context;
+    const effects = this.#effects;
+    if (!clips.length || !context || !effects) {
+      fallback();
+      return stop;
+    }
+    timer = window.setTimeout(fallback, 2500);
+    void Promise.all([
+      context.state === "running" ? Promise.resolve() : context.resume(),
+      Promise.all(clips.map((clip) => this.#buffer(clip.url, context))),
+    ]).then(([, buffers]) => {
+      if (stopped || fallbackStarted || context !== this.#context) return;
+      window.clearTimeout(timer);
+      output = context.createGain();
+      output.gain.value = 1.7;
+      output.connect(effects);
+      let at = context.currentTime + .035;
+      clips.forEach((clip, index) => {
+        const buffer = buffers[index];
+        const duration = Math.min(clip.duration, buffer.duration - clip.start);
+        if (duration <= 0) throw Error("口供配音片段超出音频范围");
+        const source = context.createBufferSource();
+        source.buffer = buffer;
+        source.connect(output!);
+        if (index === clips.length - 1) source.onended = finish;
+        source.start(at, clip.start, duration);
+        sources.push(source);
+        at += duration + clip.pause;
+      });
+    }).catch(() => sources.length ? finish() : fallback());
+    return stop;
   }
 
   interact(cue: InteractionCue) {
@@ -200,6 +338,7 @@ export class TownAudio {
   }
 
   dispose() {
+    this.#finishVoice?.();
     this.#request++;
     if (this.#context) void this.#context.close().catch(() => {});
     this.#context = null;
@@ -232,7 +371,7 @@ export class TownAudio {
     if (!context || document.hidden) return;
     if (!this.#loadedEffects && this.#volumes.effects) {
       this.#loadedEffects = true;
-      for (const url of Object.values(effects)) void this.#buffer(url, context).catch(() => {});
+      for (const url of Object.values(effects())) void this.#buffer(url, context).catch(() => {});
     }
     this.#syncMusic();
   }
@@ -241,24 +380,10 @@ export class TownAudio {
     return (this.#ducked ? quietMusicLevel : musicLevel) * this.#volumes.music / 100;
   }
 
-  #playFile(cue: FileCue, context: AudioContext, output: GainNode) {
-    const started = performance.now();
-    void this.#buffer(effects[cue], context).then((buffer) => {
-      if (this.#context !== context || context.state !== "running" || !this.#volumes.effects || document.hidden || performance.now() - started > 1000) return;
-      const source = context.createBufferSource();
-      const level = context.createGain();
-      source.buffer = buffer;
-      level.gain.value = effectLevels[cue];
-      source.connect(level).connect(output);
-      source.onended = () => { source.disconnect(); level.disconnect(); };
-      source.start();
-    }).catch(() => {});
-  }
-
   #buffer(url: string, context: AudioContext) {
     const cached = this.#buffers.get(url);
     if (cached) return cached;
-    const pending = fetch(url).then((response) => {
+    const pending = (url ? fetch(url) : Promise.reject(new Error("音频素材缺失"))).then((response) => {
       if (!response.ok) throw Error(`Audio HTTP ${response.status}`);
       return response.arrayBuffer();
     }).then((data) => context.decodeAudioData(data));
@@ -270,7 +395,7 @@ export class TownAudio {
   }
 
   #musicBuffer(scene: SoundScene, context: AudioContext) {
-    return this.#buffer(musicFiles[scene], context).catch((failure: unknown) => {
+    return this.#buffer(musicFiles()[scene], context).catch((failure: unknown) => {
       if (scene === "win" || !window.OfflineAudioContext || context !== this.#context) throw failure;
       const originalScene = scene === "town" ? "town" : "match";
       const fallback = this.#fallbackScores.get(originalScene);
@@ -287,10 +412,10 @@ export class TownAudio {
     const scene = this.#scene;
     if (!context || !output || context.state !== "running" || !this.#volumes.music || document.hidden) return;
     if (this.#active?.scene === scene || this.#loadingScene === scene || (scene === "win" && this.#finishedWin)) return;
-    if (scene === "night") void this.#buffer(musicFiles.match, context).catch(() => {});
+    if (scene === "night") void this.#buffer(musicFiles().match, context).catch(() => {});
     if (scene === "match") {
-      void this.#buffer(musicFiles.night, context).catch(() => {});
-      void this.#buffer(musicFiles.win, context).catch(() => {});
+      void this.#buffer(musicFiles().night, context).catch(() => {});
+      void this.#buffer(musicFiles().win, context).catch(() => {});
     }
     const request = ++this.#request;
     this.#loadingScene = scene;

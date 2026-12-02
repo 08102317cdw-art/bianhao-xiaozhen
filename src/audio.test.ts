@@ -118,6 +118,38 @@ describe("sound levels", () => {
     expect(readSoundPreference()).toEqual({ music: 100, effects: 100 });
   });
 
+  it("跳过转场时取消尚未解码的音效，已开始的拟音随画面淡出", async () => {
+    const graph = audioGraph();
+    const playback: Array<{ start: ReturnType<typeof vi.fn>; stop: ReturnType<typeof vi.fn> }> = [];
+    let decode: ((buffer: { duration: number }) => void) | undefined;
+    class SceneContext extends graph.FakeContext {
+      override createBufferSource() {
+        const source = { ...super.createBufferSource(), start: vi.fn(), stop: vi.fn() };
+        playback.push(source);
+        return source;
+      }
+      decodeAudioData() {
+        return new Promise<{ duration: number }>((resolve) => { decode = resolve; });
+      }
+    }
+    vi.stubGlobal("window", { AudioContext: SceneContext });
+    vi.stubGlobal("AudioContext", SceneContext);
+    vi.stubGlobal("document", { hidden: false });
+    vi.stubGlobal("fetch", vi.fn((url: string) => url.includes("cards-riffle")
+      ? Promise.resolve({ ok: true, arrayBuffer: async () => new ArrayBuffer(1) })
+      : Promise.reject(new Error("仅提供洗牌测试素材"))));
+    const mixer = new TownAudio({ music: 0, effects: 100 });
+    const skip = mixer.play("shuffle", 1.76);
+    skip?.();
+    await vi.waitFor(() => expect(decode).toBeDefined());
+    decode!({ duration: 1.96 });
+    const stop = mixer.play("shuffle", 1.76);
+    await vi.waitFor(() => expect(playback).toHaveLength(1));
+    expect(playback[0]?.start).toHaveBeenCalledWith(0, 0, 1.76);
+    stop?.();
+    expect(playback[0]?.stop).toHaveBeenCalledWith(.04);
+  });
+
   it("attenuates the music and effects buses independently, including during a cutscene", () => {
     const gains: { value: number }[] = [];
     class AudioMixer {
@@ -147,7 +179,7 @@ describe("sound levels", () => {
     expect(gains.map((gain) => gain.value)).toEqual([0, .46]);
     mixer.setVolumes({ music: 50, effects: 0 });
     mixer.setDucked(true);
-    expect(gains.map((gain) => gain.value)).toEqual([.08, 0]);
+    expect(gains.map((gain) => gain.value)).toEqual([.05, 0]);
     mixer.setDucked(false);
     expect(gains.map((gain) => gain.value)).toEqual([.21, 0]);
   });
@@ -163,7 +195,7 @@ describe("sound levels", () => {
     expect(celebrate.starts).not.toContain("noise");
     expect(correct.freqs).not.toEqual(celebrate.freqs);
     expect(miss.freqs).not.toEqual(correct.freqs);
-    expect(correct.freqs).toContain(1046.5);
+    expect(correct.freqs).toContain(392);
     expect(celebrate.freqs).toContain(261.63);
 
     const graph = audioGraph();
@@ -182,7 +214,7 @@ describe("sound levels", () => {
     mixer.play("correct");
     expect(graph.starts).toEqual([]);
     for (let step = 0; step < 6; step++) await Promise.resolve();
-    expect(graph.freqs).toContain(1046.5);
+    expect(graph.freqs).toContain(392);
     expect(graph.starts).toContain("noise");
     const quiet = new TownAudio({ music: 100, effects: 0 });
     const before = graph.starts.length;

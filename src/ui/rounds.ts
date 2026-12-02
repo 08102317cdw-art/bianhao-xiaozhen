@@ -19,6 +19,8 @@ export function nightNotices(deaths: DeathRecord[], players: PlayerState[]) {
       seat: person.seat,
       night: death.night,
       cause,
+      siteId: targetSeat && (death.cause === "bodyguard" || death.cause === "hunter" || (death.cause === "veteran" && !death.cleaned))
+        ? byId.get(death.guardedId ?? death.hostId ?? "")?.id : undefined,
     }];
   });
 }

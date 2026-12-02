@@ -7,6 +7,7 @@ import {
   staysHome,
 } from "./roles.ts";
 import { intentPhrase, speak } from "./speech.ts";
+import { nightRandom, shuffle } from "./deal.ts";
 import type {
   DeathCause,
   DeathRecord,
@@ -85,17 +86,20 @@ export function resolveNight(input: {
   }
 
   const swaps = intents.filter((i) => i.type === "swap" && i.targets.length >= 2).sort((a, b) => a.seat - b.seat);
+  const completed = new Set<string>();
   for (const swap of swaps) {
     const [a, b] = swap.targets;
     if (!a || !b || a === b) continue;
+    completed.add(swap.actorId);
     for (const intent of intents) {
-      if (intent.actorId === swap.actorId) continue;
+      if (completed.has(intent.actorId)) continue;
       intent.targets = intent.targets.map((t) => (t === a ? b : t === b ? a : t));
     }
   }
 
   const blocked = new Set<string>();
-  const completedBlocks = new Set<string>();
+  // 换门已结算。随后的拦截仍可阻止房东本人出门，但不会撤销换门。
+  completed.clear();
   for (const intent of intents) {
     if (intent.type !== "block") continue;
     if (blocked.has(intent.actorId)) {
@@ -103,9 +107,9 @@ export function resolveNight(input: {
       continue;
     }
     const target = intent.targets[0];
-    completedBlocks.add(intent.actorId);
+    completed.add(intent.actorId);
     if (!target) continue;
-    intent.blockApplied = !completedBlocks.has(target);
+    intent.blockApplied = !completed.has(target);
     if (intent.blockApplied) blocked.add(target);
   }
   for (const intent of intents) {
@@ -116,7 +120,9 @@ export function resolveNight(input: {
   for (const intent of intents) {
     if (intent.cancelled) continue;
     if (intent.type === "idle" || intent.type === "lurk" || intent.type === "alert") continue;
-    for (const target of intent.targets) visits.push({ who: intent.actorId, to: target });
+    // 首位目标是实际登门处。房东的第二个目标只参与门牌对调。
+    const destination = intent.targets[0];
+    if (destination) visits.push({ who: intent.actorId, to: destination });
   }
 
   const attacks: Attack[] = [];
@@ -262,6 +268,7 @@ export function resolveNight(input: {
 
   const archive: NightArchive = {
     night,
+    singleVisit: true,
     killerId: input.killerId,
     aliveAtStart: [...aliveAtStart],
     visits,
@@ -319,8 +326,8 @@ function trueSpeech(
     case "watch": {
       const house = intent.targets[0];
       if (!house) return { ...base, kind: { type: "idle" } };
-      const visitors = unique(ctx.visits.filter((v) => v.to === house && v.who !== player.id).map((v) => v.who)).sort(ctx.bySeat);
-      return { ...base, kind: { type: "watch", house, visitors } };
+      const visitor = sightedVisitor(player, house, ctx.visits, ctx.scenario.seed, ctx.night);
+      return { ...base, kind: { type: "watch", house, visitor } };
     }
     case "protect": {
       const target = intent.targets[0];
@@ -388,6 +395,7 @@ function trueSpeech(
           target,
           faction: factionOfRole(role),
           visited: intent.targets.length > 0,
+          visitedId: intent.targets[0],
         },
       };
     }
@@ -428,6 +436,12 @@ function trueSpeech(
       }
       return { ...base, kind: { type: "idle" } };
   }
+}
+
+function sightedVisitor(player: PlayerState, house: string, visits: NightArchive["visits"], seed: number, night: number) {
+  const others = visits.filter((v) => v.to === house && v.who !== player.id);
+  const index = Math.floor(nightRandom(seed, night, player.seat, 4)() * others.length);
+  return others[index]?.who;
 }
 
 function spokenSpeech(
@@ -474,7 +488,9 @@ function generateLie(
 ): SpeechInput {
   const claim = player.claim;
   const base = { night, actorId: player.id, formatRole: claim };
-  const ring = livingRing(players, player.id, aliveAtStart);
+  const ring = candidatesFor(players, player, aliveAtStart, scenario, night, 1);
+  // 伪装身份始终一致，某一条去向或判读可以恰好属实。
+  const accurate = !!scenario.dealMode && nightRandom(scenario.seed, night, player.seat, 2)() < 0.25;
   const rotate = (avoid?: string) => pickRotate(ring, night, avoid);
 
   if (player.role === "consigliere" && claim === "inspector") {
@@ -490,13 +506,10 @@ function generateLie(
     case "watcher": {
       const house = rotate();
       if (!house) return { ...base, kind: { type: "idle" } };
-      const real = unique(visits.filter((v) => v.to === house && v.who !== player.id).map((v) => v.who));
-      let visitors: string[] = [];
-      if (real.length === 0) {
-        const decoy = ring.find((p) => p.id !== house)?.id;
-        visitors = decoy ? [decoy] : [];
-      }
-      return { ...base, kind: { type: "watch", house, visitors } };
+      const real = sightedVisitor(player, house, visits, scenario.seed, night);
+      const decoy = ring.find((p) => p.id !== house)?.id;
+      const visitor = accurate ? real : real ? undefined : decoy;
+      return { ...base, kind: { type: "watch", house, visitor } };
     }
     case "tracker":
     case "pathfinder":
@@ -505,7 +518,7 @@ function generateLie(
       if (!target) return { ...base, kind: { type: "idle" } };
       const real = unique(visits.filter((v) => v.who === target).map((v) => v.to));
       const decoy = ring.find((p) => p.id !== target && !real.includes(p.id))?.id;
-      const tos = real.length === 0 ? (decoy ? [decoy] : []) : [];
+      const tos = accurate ? real : real.length === 0 ? (decoy ? [decoy] : []) : [];
       return claim === "journalist"
         ? { ...base, kind: { type: "journal", target, tos } }
         : { ...base, kind: { type: "track", target, tos } };
@@ -513,18 +526,20 @@ function generateLie(
     case "inspector": {
       let target = rotate();
       const better = ring.find((p) => apparentFactionOfRole(p.role) !== "neutral");
-      if (target && apparentFactionOfRole(players.find((p) => p.id === target)?.role ?? "bystander") === "neutral" && better) {
+      if (!scenario.dealMode && target && apparentFactionOfRole(players.find((p) => p.id === target)?.role ?? "bystander") === "neutral" && better) {
         target = better.id;
       }
       if (!target) return { ...base, kind: { type: "idle" } };
       const role = players.find((p) => p.id === target)?.role ?? "bystander";
-      return { ...base, kind: { type: "inspect", target, faction: flipFaction(apparentFactionOfRole(role, target === killerId)) } };
+      const faction = apparentFactionOfRole(role, target === killerId);
+      return { ...base, kind: { type: "inspect", target, faction: accurate ? faction : flipFaction(faction) } };
     }
     case "sheriff": {
       const target = rotate();
       if (!target) return { ...base, kind: { type: "idle" } };
       const role = players.find((p) => p.id === target)?.role ?? "bystander";
-      return { ...base, kind: { type: "sheriff", target, suspicious: !apparentSuspiciousOfRole(role, target === killerId) } };
+      const suspicious = apparentSuspiciousOfRole(role, target === killerId);
+      return { ...base, kind: { type: "sheriff", target, suspicious: accurate ? suspicious : !suspicious } };
     }
     case "doctor": {
       let target = rotate(player.lastProtect);
@@ -537,24 +552,24 @@ function generateLie(
       }
       if (!target) return { ...base, kind: { type: "idle" } };
       const real = outcomeFor(target);
-      const outcome: KillOutcome = real === "none" ? "stopped" : "none";
+      const outcome: KillOutcome = accurate ? real : real === "none" ? "stopped" : "none";
       return { ...base, kind: { type: "protect", target, outcome } };
     }
     case "medium": {
       const dead = players.filter((p) => !aliveAtStart.has(p.id)).sort((a, b) => a.seat - b.seat);
-      const pick = dead[0];
+      const pick = scenario.dealMode ? shuffle(nightRandom(scenario.seed, night, player.seat, 1), dead)[0] : dead[0];
       if (!pick) return { ...base, kind: { type: "medium-none" } };
       const wrong = scenario.players.map((p) => p.role).find((r) => r !== pick.role) ?? "bystander";
-      return { ...base, kind: { type: "medium", target: pick.id, role: wrong } };
+      return { ...base, kind: { type: "medium", target: pick.id, role: accurate ? pick.role : wrong } };
     }
     case "registrar":
     case "confirmer": {
-      if (claim === "confirmer" && night < 2) return { ...base, kind: { type: "confirm-idle" } };
+      if (claim === "confirmer" && (night < 2 || (scenario.dealMode && night > 2))) return { ...base, kind: { type: "confirm-idle" } };
       const target = rotate();
       if (!target) return { ...base, kind: { type: "confirm-idle" } };
       const real = players.find((p) => p.id === target)?.role ?? "bystander";
       const wrong = scenario.players.map((p) => p.role).find((r) => r !== real) ?? "bystander";
-      return { ...base, kind: { type: "confirm", target, role: wrong } };
+      return { ...base, kind: { type: "confirm", target, role: accurate ? real : wrong } };
     }
     case "bodyguard": {
       const target = rotate(player.lastGuard);
@@ -596,7 +611,9 @@ function intentForKiller(
   if (suppressed) return { actorId: killer.id, seat: killer.seat, type: "idle", targets: [], cancelled: false };
   const script = scenario.scripts?.[`${killer.id}:${night}`];
   if (script?.type === "idle" || (script?.type === "kill" && script.targets?.[0] && alive.has(script.targets[0]))) return { actorId: killer.id, seat: killer.seat, type: script.type, targets: script.targets ?? [], cancelled: false };
-  const target = pickVictim(players, alive, killer.id);
+  const target = scenario.dealMode
+    ? candidatesFor(players, killer, alive, scenario, night).find((p) => p.faction !== "evil")?.id
+    : pickVictim(players, alive, killer.id);
   if (!target) return { actorId: killer.id, seat: killer.seat, type: "idle", targets: [], cancelled: false };
   return { actorId: killer.id, seat: killer.seat, type: "kill", targets: [target], cancelled: false };
 }
@@ -610,13 +627,14 @@ function intentForRole(
   killerIntent: Intent | null,
 ): Intent {
   const script = scenario.scripts?.[`${player.id}:${night}`];
+  const ring = candidatesFor(players, player, alive, scenario, night);
   if (player.role === "hunter" || player.role === "registrar" || player.role === "pathfinder") {
     const intent: Intent = { actorId: player.id, seat: player.seat, type: "idle", targets: [], cancelled: false };
     if (player.role === "hunter") return { ...intent, type: night % 2 === 0 ? "alert" : "idle" };
     const active = player.role === "registrar" ? night === 1 : night % 2 === 0;
     if (!active) return intent;
     const type = player.role === "registrar" ? "confirm" : "track";
-    const candidates = livingRing(players, player.id, alive);
+    const candidates = ring;
     const chosen = script?.type === type && candidates.find((p) => p.id === script.targets?.[0]);
     const target = chosen ? chosen.id : pickRotate(candidates, night);
     return { ...intent, type, targets: target ? [target] : [] };
@@ -625,7 +643,6 @@ function intentForRole(
     const targets = player.role === "disguiser" ? (script.targets ?? []).filter((id) => players.find((person) => person.id === id)?.role !== "bystander") : script.targets ?? [];
     return { actorId: player.id, seat: player.seat, type: script.type, targets, cancelled: false };
   }
-  const ring = livingRing(players, player.id, alive);
   const one = (type: IntentType, target?: string): Intent => ({
     actorId: player.id,
     seat: player.seat,
@@ -646,7 +663,8 @@ function intentForRole(
     case "bodyguard":
       return one("guard", pickRotate(ring, night, player.lastGuard));
     case "medium": {
-      const dead = players.filter((p) => !alive.has(p.id)).sort((a, b) => a.seat - b.seat)[0];
+      const deadPlayers = players.filter((p) => !alive.has(p.id));
+      const dead = scenario.dealMode ? shuffle(nightRandom(scenario.seed, night, player.seat), deadPlayers)[0] : deadPlayers[0];
       return one("medium", dead?.id);
     }
     case "confirmer":
@@ -668,12 +686,14 @@ function intentForRole(
     case "disguiser":
       return player.mimicId && night === 1 ? one("disguise", player.mimicId) : one("disguise");
     case "janitor": {
+      if (scenario.dealMode) return one("clean", ring[0]?.id);
       const copied = killerIntent?.type === "kill" ? killerIntent.targets[0] : pickRotate(ring, night);
       return one("clean", copied);
     }
     case "consort":
-      return one("block", pickBlock(players, alive, player.id));
+      return one("block", scenario.dealMode ? ring[0]?.id : pickBlock(players, alive, player.id));
     case "consigliere": {
+      if (scenario.dealMode) return one("consig", ring[0]?.id);
       const town = players.filter((p) => alive.has(p.id) && p.faction === "town").sort((a, b) => a.seat - b.seat)[0];
       return one("consig", town?.id ?? pickRotate(ring, night));
     }
@@ -720,8 +740,14 @@ function livingRing(players: PlayerState[], selfId: string, alive: Set<string>):
   return ring;
 }
 
+function candidatesFor(players: PlayerState[], actor: PlayerState, alive: Set<string>, scenario: Scenario, night: number, stream = 0) {
+  const ring = livingRing(players, actor.id, alive);
+  return scenario.dealMode ? shuffle(nightRandom(scenario.seed, night, actor.seat, stream), ring) : ring;
+}
+
 function pickRotate(ring: PlayerState[], night: number, avoid?: string): string | undefined {
   if (ring.length === 0) return undefined;
+  if (ring.length === 1 && ring[0]?.id === avoid) return undefined;
   let index = (night - 1) % ring.length;
   if (avoid && ring[index]?.id === avoid && ring.length > 1) index = (index + 1) % ring.length;
   return ring[index]?.id;
@@ -748,7 +774,7 @@ function scramblerTarget(
     const scripted = scenario.lies?.[`${player.id}:${night}`];
     if (scripted?.kind.type === "inspect") return scripted.kind.target;
   }
-  return pickRotate(livingRing(players, player.id, alive), night);
+  return pickRotate(scenario ? candidatesFor(players, player, alive, scenario, night, 3) : livingRing(players, player.id, alive), night);
 }
 
 function seatOf(players: PlayerState[], id: string): number {

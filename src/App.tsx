@@ -1,10 +1,11 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { createGame } from "./game/game.ts";
+import { freshSeed } from "./game/deal.ts";
 import { RULES } from "./game/rules.ts";
 import { ROLE_GUIDE } from "./game/role-guide.ts";
 import { AFFILIATIONS, affiliationOfRole, membershipLabel, factionLabel, factionOfRole, roleDef, roleName, ROLE_ORDER } from "./game/roles.ts";
-import { campaign, chapters, tutorial } from "./game/scenarios.ts";
+import { campaign, chapters, scenarioById, tutorial } from "./game/scenarios.ts";
 import { customCaseError, defaultCustomCase, type CustomCaseDraft } from "./game/skirmish.ts";
 import { loadSave, saveWithMatch, writeSave, type SaveData } from "./game/storage.ts";
 import type { Faction, GameState, RoleId, Scenario } from "./game/types.ts";
@@ -51,7 +52,8 @@ export default function App() {
     const playClick = (event: MouseEvent) => {
       audio.activate();
       const cue = clickCue(event.target);
-      if (cue) audio.interact(cue);
+      if (cue === "stamp") audio.play(cue);
+      else if (cue) audio.interact(cue);
     };
     const closeDialog = () => audio.interact("close");
     const visibilityChanged = () => audio.setVisible(!document.hidden);
@@ -90,9 +92,9 @@ export default function App() {
     setRoute({ name: "game", game, firstNight });
   }
 
-  function start(scenario: Scenario) {
+  function start(scenario: Scenario, seed?: number) {
     setPlayKey((key) => key + 1);
-    remember(createGame(scenario), true);
+    remember(createGame(scenario, seed), true);
   }
 
   const continueMatch = save.match && save.match.status === "playing" ? save.match : null;
@@ -148,7 +150,7 @@ export default function App() {
             setSave((current) => ({ ...current, match: null }));
             leaveMatch(route.game.scenario, "map");
           }}
-          onRestart={() => start(route.game.scenario)}
+          onRestart={() => start(scenarioById(route.game.scenario.id) ?? { ...route.game.scenario, dealMode: "random" }, freshSeed())}
           onNext={afterWin(route.game, () => leaveMatch(route.game.scenario, "map"), start)}
         />
       ) : (
@@ -189,7 +191,7 @@ export default function App() {
         <Briefing
           scenario={route.scenario}
           onBack={() => setRoute({ name: route.scenario.mode === "skirmish" ? "custom" : "map" })}
-          onStart={() => start(route.scenario)}
+          onStart={(seed) => start(route.scenario, seed)}
           onOpenRole={setCodexRole}
           audio={audio}
         />
@@ -207,7 +209,7 @@ export default function App() {
               <div><dt>阵营</dt><dd>{membershipLabel(activeRole.id)}</dd></div>
               <div><dt>发动时机</dt><dd>{activeRole.timing}</dd></div>
               <div><dt>能力</dt><dd>{activeRole.blurb}</dd></div>
-              <div><dt>口供示例</dt><dd>{roleGuide?.example ?? activeRole.testimony}</dd></div>
+              <div><dt>{activeRole.faction === "evil" ? "伪装口供示例" : "口供示例"}</dt><dd>{roleGuide?.example ?? activeRole.testimony}</dd></div>
               {activeRole.id !== "bystander" ? <div><dt>伪装辨别</dt><dd>{activeRole.fake}</dd></div> : null}
             </dl>
           </div>
@@ -345,10 +347,11 @@ function CodexScreen({ save, onOpenRole, onOpenRule, onResume }: {
 function Briefing({ scenario, onBack, onStart, onOpenRole, audio }: {
   scenario: Scenario;
   onBack: () => void;
-  onStart: () => void;
+  onStart: (seed?: number) => void;
   onOpenRole: (role: RoleId) => void;
   audio: TownAudio;
 }) {
+  const [replaySeed, setReplaySeed] = useState("");
   const campaignIndex = campaign.findIndex((level) => level.id === scenario.id);
   const artIndex = scenario.id === tutorial.id ? 0 : campaignIndex < 0 ? null : campaignIndex + 1;
   const chapter = chapters.find((item) => item.scenarios.some((entry) => entry.id === scenario.id));
@@ -359,7 +362,7 @@ function Briefing({ scenario, onBack, onStart, onOpenRole, audio }: {
       className="case-briefing"
       code={code}
       onDismiss={onBack}
-      actions={<><button className="btn ghost" type="button" data-sound="close" onClick={onBack}>返回</button><button className="btn go" type="button" data-sound="phase" onClick={onStart}>开始游戏</button></>}
+      actions={<><button className="btn ghost" type="button" data-sound="close" onClick={onBack}>返回</button><button className="btn go" type="button" data-sound="manual" onClick={() => onStart(replaySeed ? Number(replaySeed) : undefined)}>开始游戏</button></>}
     >
       <div className="briefing-overview">
         <div className="briefing-art" aria-hidden="true">
@@ -372,6 +375,11 @@ function Briefing({ scenario, onBack, onStart, onOpenRole, audio }: {
       </div>
       <p className="briefing-quota">第 2 日可问询 {scenario.inquiriesPerDay} 人{scenario.mode === "campaign" ? " · 第 3 日起每日 3 人" : ""}</p>
       <BriefingRoster players={scenario.players} onOpenRole={onOpenRole} audio={audio} />
+      {scenario.mode !== "skirmish" && <details className="briefing-details">
+        <summary>按种子重演</summary>
+        <label className="briefing-seed">本局种子<input inputMode="numeric" maxLength={9} placeholder="留空则重新抽签"
+          value={replaySeed} onChange={(event) => setReplaySeed(event.target.value.replace(/\D/g, ""))}/></label>
+      </details>}
     </ShellSheet>
   );
 }

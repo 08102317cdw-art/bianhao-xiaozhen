@@ -12,13 +12,14 @@ export function latestExecutionFaction(game: Pick<GameState, "deaths" | "players
 export function effectCue(input: {
   cutscene: BoardCutscene;
   dawn: boolean;
+  announcement?: number;
   modal: Modal;
   status: GameState["status"];
   executedFaction: Faction | null;
 }): SoundCue | null {
-  if (input.cutscene === "deal") return "file";
+  if (input.cutscene === "deal") return "shuffle";
   if (input.cutscene === "night" || input.cutscene === "attack") return input.cutscene;
-  if (input.dawn) return "dawn";
+  if (input.dawn) return input.announcement ? null : "dawn";
   if (input.modal === "reveal") {
     if (input.executedFaction === "evil") return "correct";
     if (input.executedFaction) return "miss";

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { factionOfRole } from "./roles.ts";
 import { createGame, dismissDawn, inquire } from "./game.ts";
-import { campaign, tutorial } from "./scenarios.ts";
+import { campaign, tutorial } from "./fixtures/scenarios.ts";
 import { rejectionReason, solveEvils } from "./solver.ts";
 import type { GameState, RoleId } from "./types.ts";
 

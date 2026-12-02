@@ -21,16 +21,16 @@ export const ROLES: Record<RoleId, RoleDef> = {
   },
   pathfinder: {
     id: "pathfinder", name: "雪迹向导", faction: "town", timing: "每个偶数夜",
-    blurb: "偶数夜跟踪一人，查清对方去了哪些住处。奇数夜留在家里。", testimony: "第2夜，我跟随一人，记下了去向。", fake: "奇数夜声称跟踪到足迹的口供有误。",
+    blurb: "偶数夜跟踪一人，查清对方是否出门、去了哪一户。奇数夜留在家里。", testimony: "第2夜，我跟随一人，记下了去向。", fake: "奇数夜声称跟踪到足迹的口供有误。",
   },
   watcher: {
     id: "watcher",
     name: "观察者",
     faction: "town",
-    blurb: "每晚盯一户，报上来客。不含自己。",
+    blurb: "每晚守一户。若有其他访客，从中随机认出一人。若没有，就报告无人来访。",
     timing: "夜间",
-    testimony: "第N夜 观察X号：来客 / 无人",
-    fake: "伪装会编一份来客名单。",
+    testimony: "第1夜，我守在[4号]门外。我认出了2号。",
+    fake: "假观察者也只报一人或无人。被点名者的去向可以核对，其他人仍可能来过。",
   },
   doctor: {
     id: "doctor",
@@ -81,10 +81,10 @@ export const ROLES: Record<RoleId, RoleDef> = {
     id: "bodyguard",
     name: "保镖",
     faction: "town",
-    blurb: "护在一人身边。替他挡第一次夜袭，自己死亡。挡不住反杀。",
+    blurb: "守护一人，将针对他的第一次夜袭转到自己身上。护士若恰好护理保镖，可以救下保镖。警戒反杀无法代挡。",
     timing: "夜间",
     testimony: "第N夜 保护X号",
-    fake: "真保镖若挡刀，死亡会写明。",
+    fake: "若有人声称挡刀后生还，可核对当晚有没有护士护理他。",
   },
   confirmer: {
     id: "confirmer",
@@ -99,9 +99,9 @@ export const ROLES: Record<RoleId, RoleDef> = {
     id: "swapper",
     name: "房东",
     faction: "town",
-    blurb: "指定两户，对调所有指向他们的行动。先于拦截。",
+    blurb: "指定两户，先对调后续行动的目的地。房东本人只拜访第一户，若遭拦截则留家。",
     timing: "夜间·最先",
-    testimony: "第N夜 对调A号与B号",
+    testimony: "第1夜，我到[1号]办理换门，把这户和4号的门牌对调了。",
     fake: "假房东会编一对门牌。",
   },
   journalist: {
@@ -147,7 +147,7 @@ export const ROLES: Record<RoleId, RoleDef> = {
     blurb: "不出门。问询时自称线人，并把善良和邪恶对调。",
     timing: "无出门",
     testimony: "口头是线人口供",
-    fake: "把他的判读再翻一次即还原。",
+    fake: "翻转结果只能还原当夜的查验表现，夜袭负责人仍可能显示为善良。",
   },
   scapegoat: {
     id: "scapegoat",
@@ -162,9 +162,9 @@ export const ROLES: Record<RoleId, RoleDef> = {
     id: "godfather",
     name: "教父",
     faction: "evil",
-    blurb: "每晚夜袭一人。线人看成城镇，警长觉得不可疑。死后由座次最前的黑手党继任并只负责夜袭。",
+    blurb: "当夜负责袭击的黑手党在线人的查验中显示为善良。现任出局后从存活的普通党徒中抽取继任者，其次才由其他成员接任。",
     timing: "夜间",
-    testimony: "实录：第N夜 夜袭X号",
+    testimony: "我自称观察者。第1夜，我观察[4号]的住处，没见其他人来。",
     fake: "问询时说的是伪装身份。",
   },
   mafioso: {
@@ -173,7 +173,7 @@ export const ROLES: Record<RoleId, RoleDef> = {
     faction: "evil",
     blurb: "基础黑手党成员，无额外夜技。可能随机接任夜袭职责。成为当夜袭击者时，查验表现随职责改变。",
     timing: "潜伏或夜袭",
-    testimony: "潜伏 / 夜袭X号",
+    testimony: "我自称观察者。第1夜，我观察[4号]的住处，没见其他人来。",
     fake: "问询时说伪装身份。",
   },
   janitor: {
@@ -182,7 +182,7 @@ export const ROLES: Record<RoleId, RoleDef> = {
     faction: "evil",
     blurb: "处理当晚的死者，抹去其身份。死因依然公开，保镖挡刀无法抹去。",
     timing: "夜间",
-    testimony: "第N夜 清理X号",
+    testimony: "我自称护士。第1夜，我护理[4号]，没有遇上夜袭。",
     fake: "问询时说伪装身份。",
   },
   consigliere: {
@@ -191,17 +191,17 @@ export const ROLES: Record<RoleId, RoleDef> = {
     faction: "evil",
     blurb: "每晚摸清一人的真实身份。第一夜若伪装线人，目标和阵营可能是真的。",
     timing: "夜间",
-    testimony: "实录：摸清X号",
+    testimony: "我自称线人。第1夜，我查了[3号]，这个人显示为善良。",
     fake: "不要因为一句属实就全信。",
   },
   consort: {
     id: "consort",
     name: "拦截者",
     faction: "evil",
-    blurb: "拦住一人，使他当晚不能出门、不能发动技能。",
+    blurb: "拦住一名尚未行动的人，使其当晚无法出门或发动技能。已经完成的对调和拦截仍然生效。",
     timing: "夜间·控制",
-    testimony: "第N夜 拦住X号",
-    fake: "被拦的人会说自己没出门。",
+    testimony: "我自称追踪者。第1夜，我跟踪[2号]，没看见他出门。",
+    fake: "2号可能确实没出门。可再问目击者，声称跟踪的那个人是否真的到过2号家。",
   },
   disguiser: {
     id: "disguiser",
@@ -209,7 +209,7 @@ export const ROLES: Record<RoleId, RoleDef> = {
     faction: "evil",
     blurb: "开局就伪装成城镇外表。线人和警长会被骗，侦探、通灵、处刑不会。",
     timing: "开局生效",
-    testimony: "第1夜 对照X号",
+    testimony: "我自称警长。第1夜，我查访了[3号]，这个人看起来不可疑。",
     fake: "只骗查验，不改变足迹。",
   },
 };
@@ -255,6 +255,7 @@ export function factionOfRole(id: RoleId): Faction {
 export function roleClaim(role: RoleId, claimed?: RoleId): RoleId {
   if (role === "bystander") return role;
   const claim = claimed ?? (role === "scrambler" ? "inspector" : role);
+  if (factionOfRole(role) === "evil" && factionOfRole(claim) === "evil") return "watcher";
   return claim === "bystander" ? "watcher" : claim;
 }
 

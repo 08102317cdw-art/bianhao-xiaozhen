@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent } from "react";
-import { AFFILIATIONS, affiliationOfRole, factionLabel, factionOfRole, roleDef } from "../game/roles.ts";
+import { AFFILIATIONS, affiliationOfRole, factionLabel, factionOfRole, roleDef, ROLE_ORDER } from "../game/roles.ts";
 import type { Faction, RoleId, ScenarioPlayer } from "../game/types.ts";
 import { RoleCard } from "./glyphs.tsx";
 import type { TownAudio } from "../audio.ts";
@@ -9,7 +9,7 @@ const holdMs = 420;
 const doubleTapMs = 380;
 
 const quickNotes: Partial<Record<RoleId, string>> = {
-  bodyguard: "替保护对象挡一次夜袭，自己身亡。",
+  bodyguard: "替守护对象承受一次夜袭，护士可以救下保镖。",
   bystander: "身份无法冒称，始终是城镇。没有夜间能力，不会出门。",
   confirmer: "第 2 夜起可验明一人真实身份，全局一次。",
   disguiser: "查验时显示为善良，可骗过线人和警长。",
@@ -152,7 +152,8 @@ export function BriefingRoster({ players, onOpenRole, audio }: {
       <div className="briefing-roster-heading"><h3>本局名册</h3><span>{players.length} 人</span></div>
       <p id="briefing-gestures" className="briefing-gestures">长按看技能 · 双击打开图鉴</p>
       {factions.map((faction) => {
-        const group = [...counts].filter(([entry]) => factionOfRole(entry) === faction);
+        const group = ROLE_ORDER.filter((entry) => counts.has(entry) && factionOfRole(entry) === faction)
+          .map((entry) => [entry, counts.get(entry)!] as const);
         if (!group.length) return null;
         const count = group.reduce((sum, [, n]) => sum + n, 0);
         return (

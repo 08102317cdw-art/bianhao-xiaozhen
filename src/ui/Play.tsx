@@ -16,6 +16,8 @@ import { NightTransition } from "./NightTransition.tsx";
 import { CaseSketch } from "./SketchArt.tsx";
 import { CardDeal, DawnNotice, dealDuration } from "./MatchOpening.tsx";
 import { nightNotices, roundTimeline, seatTestimony } from "./rounds.ts";
+import { StreetDialog } from "./StreetScene.tsx";
+import { dawnFrames, inquiryFrames, type StreetFrame } from "./street-replay.ts";
 
 type DragState = { id: string; pointer: number; x: number; y: number; start: number; moved: boolean; over: boolean };
 type Cutscene = "deal" | "night" | "attack";
@@ -69,6 +71,7 @@ export function Play({
   const [rosterOpen, setRosterOpen] = useState(false);
   const [guidePrompt, setGuidePrompt] = useState(false);
   const [seatNote, setSeatNote] = useState<string | null>(null);
+  const [street, setStreet] = useState<{ title: string; frames?: StreetFrame[]; testimony?: boolean } | null>(null);
   const [leftCapacity, setLeftCapacity] = useState(6);
   const lastTap = useRef<{ id: string; time: number } | null>(null);
   const wasDragged = useRef(false);
@@ -77,16 +80,16 @@ export function Play({
   const rail = useRef<HTMLElement>(null);
   const noteBox = useRef<HTMLDivElement>(null);
   const timeline = useRef<HTMLDivElement>(null);
-  const lastCue = useRef("");
   const heardEntries = useRef(game.log.length);
   const isDawn = game.modal === "dawn";
-  const focusPlayer = cutscene ? undefined : game.players.find((player) => player.id === focus) ?? game.players[0];
   const review = reviewing && game.modal === "end";
   const night = game.nightsResolved;
   const notices = useMemo(() => nightNotices(game.deaths, game.players), [game.deaths, game.players]);
   const tonight = notices.filter((notice) => notice.night === night);
   const pending = isDawn ? tonight.slice(announced) : [];
-  const attack = game.deaths.some((entry) => entry.night === night && entry.cause === "night-kill");
+  const unpublished = new Set(pending.slice(cutscene ? 0 : 1).map((notice) => notice.personId));
+  const focusPlayer = cutscene || unpublished.has(focus) ? undefined : game.players.find((player) => player.id === focus) ?? game.players[0];
+  const attack = game.deaths.some((entry) => entry.night === night && (entry.cause === "night-kill" || entry.cause === "bodyguard"));
   const selected = focusPlayer ? shownIdentity(focusPlayer, review) : null;
   const levelRecord = useMemo(() => {
     if (game.modal !== "end" || game.status === "playing" || game.guidance) return null;
@@ -96,7 +99,7 @@ export function Play({
     : isDawn ? tonight.length ? "死亡公布" : "黎明" : phaseNames[game.phase];
   const artIndex = campaign.findIndex((scenario) => scenario.id === game.scenario.id) + 1;
   const canDrag = game.phase === "inquiry" || game.phase === "execution";
-  const blocked = (!!game.modal && !review) || !!cutscene || !!markedSeat || rosterOpen || guidePrompt;
+  const blocked = (!!game.modal && !review) || !!cutscene || !!markedSeat || rosterOpen || guidePrompt || !!street;
   const step = game.scenario.tutorial?.[game.tutorialStep];
   const used = game.inquiredToday.length;
   const quota = used + game.inquiriesLeft;
@@ -107,11 +110,12 @@ export function Play({
   const tallies = deckTallies(game);
   const overflow = tallies.find((row) => row.overflow);
   const seats = useMemo(() => game.players.map((player) => player.seat), [game.players]);
+  const houses = useMemo(() => game.players.map(({ id, seat }) => ({ id, seat })), [game.players]);
   const rounds = roundTimeline(game, notices, announced, !cutscene);
   const conflicts = useMemo(() => guidance ? findConflicts(publicBundles(game), (id) => {
     const player = game.players.find((item) => item.id === id);
     return player ? `${player.seat}号` : id;
-  }) : [], [game, guidance]);
+  }, game.archives) : [], [game, guidance]);
   const focusedConflicts = focusPlayer ? conflicts.filter((item) => {
     const seat = `${focusPlayer.seat}号`;
     return item.leftTitle.startsWith(seat) || item.rightTitle.startsWith(seat);
@@ -200,21 +204,15 @@ export function Play({
   const musicScene = game.modal === "end" && game.status === "won" ? "win" : cutscene || isDawn ? "night" : "match";
   useEffect(() => { audio.setScene(musicScene); }, [audio, musicScene]);
 
+  const ducked = !!cutscene || isDawn || !!street?.frames || game.modal === "reveal" || (game.modal === "end" && game.status !== "won");
+  useEffect(() => { audio.setDucked(ducked); }, [audio, ducked]);
+
+  const cue = effectCue({ cutscene, dawn: isDawn, announcement: announced, modal: game.modal,
+    status: game.status, executedFaction: latestExecutionFaction(game) });
+  const cutsceneTime = cutscene === "deal" ? dealDuration : cutscene === "night" ? 2700 : 790;
   useEffect(() => {
-    audio.setDucked(!!cutscene || isDawn || game.modal === "reveal" || (game.modal === "end" && game.status !== "won"));
-    const cue = effectCue({
-      cutscene,
-      dawn: isDawn,
-      modal: game.modal,
-      status: game.status,
-      executedFaction: latestExecutionFaction(game),
-    });
-    const cueKey = `${night}:${cutscene ?? game.modal}:${cue ?? ""}:${isDawn ? announced : 0}`;
-    if (cue && lastCue.current !== cueKey) {
-      lastCue.current = cueKey;
-      audio.play(cue);
-    }
-  }, [audio, cutscene, game, isDawn, night, announced]);
+    if (cue) return audio.play(cue, cutscene ? cutsceneTime / 1000 : undefined);
+  }, [audio, cue, cutscene, cutsceneTime, night]);
 
   useEffect(() => {
     if (game.log.length > heardEntries.current && game.log.at(-1)?.kind === "inquiry") audio.play("file");
@@ -223,13 +221,11 @@ export function Play({
 
   useEffect(() => {
     if (!cutscene) return;
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const delay = reduced ? 650 : cutscene === "deal" ? dealDuration : cutscene === "night" ? 1350 : 790;
     const timer = window.setTimeout(() => {
       setCutscene((scene) => scene === cutscene ? afterScene(scene, attack) : scene);
-    }, delay);
+    }, cutsceneTime);
     return () => window.clearTimeout(timer);
-  }, [cutscene, attack]);
+  }, [cutscene, cutsceneTime, attack]);
 
   useEffect(() => {
     const view = timeline.current;
@@ -250,7 +246,10 @@ export function Play({
   }
 
   function confirmDeath() {
-    if (pending.length > 1) setAnnounced((count) => count + 1);
+    audio.interact(pending.length > 1 ? "peek" : "confirm");
+    if (pending.length > 1) {
+      setAnnounced((count) => count + 1);
+    }
     else onChange(dismissDawn(game));
   }
 
@@ -279,8 +278,16 @@ export function Play({
   function collectTestimony(id: string) {
     const next = inquire(game, id);
     if (next === game) return;
-    setSeatNote(id);
+    setSeatNote(null);
     onChange(next);
+    showTestimony(next.log.at(-1)!);
+  }
+
+  function showTestimony(entry: GameState["log"][number]) {
+    const speaker = houses.find((house) => house.id === entry.playerId);
+    if (!speaker) return;
+    const frames = inquiryFrames(entry, entry.testimony ? undefined : game.spoken[speaker.id]);
+    setStreet({ title: `${speaker.seat} 号口供重演`, frames, testimony: true });
   }
 
   function toggleGuidance() {
@@ -290,7 +297,7 @@ export function Play({
   }
 
   function renderSeat(person: PlayerState) {
-    const concealDeath = !!cutscene && (cutscene === "deal" || pending.some((notice) => notice.personId === person.id));
+    const concealDeath = cutscene === "deal" || unpublished.has(person.id);
     const view = concealDeath ? unknownFace : shownIdentity(person, review);
     const dead = !concealDeath && !person.alive;
     const active = focusPlayer?.id === person.id;
@@ -368,14 +375,17 @@ export function Play({
   const cleanWin = game.status === "won" && isCleanWin(game.deaths, game.players);
 
   return (
-    <div ref={board} className="match" data-phase={game.phase} data-dealing={cutscene === "deal"}>
+    <div ref={board} className="match" data-phase={game.phase} data-dealing={cutscene === "deal"}
+      onClickCapture={(event) => {
+        if (!(event.target instanceof Element) || !event.target.closest(".seat")) lastTap.current = null;
+      }}>
       <header className="match-head" inert={blocked}>
         <button className="btn ghost match-exit" type="button" data-sound="close" onClick={onPause}><BoardSymbol name="map" />关卡</button>
         <div className="match-title">
           <span aria-hidden="true" className="match-emblem">
             <CaseSketch motif={artIndex || (game.scenario.id === "tutorial" ? 0 : "free")} />
           </span>
-          <div><h1>{game.scenario.title}</h1><p>{isDawn ? `第 ${night} 夜` : `第 ${game.day + 1} 日`} <span aria-hidden="true">·</span> 存活 {game.players.filter((person) => person.alive).length + (cutscene ? pending.length : 0)}</p></div>
+          <div><h1>{game.scenario.title}</h1><p>{isDawn ? `第 ${night} 夜` : `第 ${game.day + 1} 日`} <span aria-hidden="true">·</span> 存活 {game.players.filter((person) => person.alive).length + unpublished.size}</p></div>
         </div>
         <div className="match-tools">
           {game.status === "playing" ? <button className="btn ghost match-guide" type="button" aria-pressed={guidance} aria-haspopup={!game.guidance ? "dialog" : undefined} onClick={toggleGuidance}><BoardSymbol name="guide" />指引</button> : null}
@@ -395,6 +405,7 @@ export function Play({
             <div className="flow-heading"><span className="flow-heading-icon"><BoardSymbol name="note" /></span><div><h2>流程记录</h2><p>{selected && focusPlayer ? `${focusPlayer.seat} 号 · ${selected.role === "unknown" ? "身份待查" : selected.label}` : "选择座位查看"}</p></div></div>
           )}
           {canDrag || review ? <div className="flow-tools">
+            <button className="btn ghost" type="button" data-sound="map" aria-haspopup="dialog" onClick={() => setStreet({ title: "小镇街区图" })}>街区图</button>
             <button className="btn ghost" type="button" aria-haspopup="dialog" onClick={() => setRosterOpen(true)}>名册</button>
             {canDrag && focusPlayer ? <button className="btn ghost" type="button" aria-haspopup="dialog" onClick={() => setMarkedSeat(focusPlayer)}>标记</button> : null}
           </div> : null}
@@ -415,6 +426,7 @@ export function Play({
                   return <article className="flow-entry" data-kind="dawn" data-selected={notice.personId === focusPlayer?.id} key={notice.personId}>
                     <h4><BoardSymbol name="moon" />{notice.seat} 号 · {face && face.role !== "unknown" ? face.label : "死亡公布"}</h4>
                     <p className="death-cause">死因 · {notice.cause}</p>
+                    <button type="button" className="street-replay-link" data-sound="replay" onClick={() => setStreet({ title: "黎明现场", frames: dawnFrames(notice.night, notice) })}>回看现场</button>
                   </article>;
                 })}
               </> : round.entries.map(({ source, claim, claimText, lines, repeated }, index) => {
@@ -423,6 +435,7 @@ export function Play({
                   <h4><BoardSymbol name={source.kind} />{seat ? `${seat} 号 · ` : ""}{claim ? <span title={claim === "荣誉镇民" ? undefined : claimText}>{claim === "荣誉镇民" ? "荣誉镇民 · 已证实" : `自称${claim}`}</span> : logNames[source.kind]}</h4>
                   {lines.length ? <p>{lines.join("\n")}</p> : null}
                   {repeated.length ? <details className="flow-history"><summary>较早口供 · {repeated.length}</summary><p>{repeated.join("\n")}</p></details> : null}
+                  {source.kind === "inquiry" && <button type="button" className="street-replay-link" data-sound="replay" onClick={() => showTestimony(source)}>回放口供</button>}
                 </article>;
               })}
             </section>;
@@ -453,7 +466,7 @@ export function Play({
 
       <footer className="phasebar" inert={blocked}>
         <div className="phase-label" aria-label={game.phase === "inquiry" ? `问询阶段，已问 ${used} 人，共可问 ${quota} 人` : game.phase === "execution" ? "处刑阶段，可处刑 1 人" : `${phase}阶段`}>
-          <span className="phase-seal"><BoardSymbol name={canDrag ? game.phase === "execution" ? "execution" : "inquiry" : "note"} /></span>
+          <span className="phase-seal" key={phase}><BoardSymbol name={canDrag ? game.phase === "execution" ? "execution" : "inquiry" : "note"} /></span>
           <div><strong>{phase}</strong>{game.phase === "inquiry" ? <span className="phase-count">{used}/{quota}</span> : null}</div>
           {game.phase === "inquiry" && quota <= 8 ? <span className="phase-pips" aria-hidden="true">{Array.from({ length: quota }, (_, index) => <i data-used={index < used} key={index} />)}</span> : null}
         </div>
@@ -462,12 +475,12 @@ export function Play({
             <button className="btn go" type="button" onClick={() => onChange(acknowledgeCoach(game))}>知道了</button>
           ) : null}
           {game.phase === "inquiry" ? <>
-            <button className="btn go" type="button" data-keep-seat-note disabled={!focusPlayer || !!inquireBlock(game, focusPlayer.id)} onClick={() => focusPlayer && collectTestimony(focusPlayer.id)}>问询</button>
-            <button className="btn ghost" type="button" data-sound="phase" onClick={() => { setSeatNote(null); onChange(toJudgement(game)); }}>进入处刑</button>
+            <button className="btn go" type="button" data-sound="manual" data-keep-seat-note disabled={!focusPlayer || !!inquireBlock(game, focusPlayer.id)} onClick={() => focusPlayer && collectTestimony(focusPlayer.id)}>问询</button>
+            <button className="btn ghost" type="button" data-sound="stamp" onClick={() => { setSeatNote(null); onChange(toJudgement(game)); }}>进入处刑</button>
           </> : null}
           {game.phase === "execution" ? <>
-            <button className="btn danger" type="button" data-sound="phase" disabled={!focusPlayer || !!executeBlock(game, focusPlayer.id)} onClick={() => focusPlayer && onChange(execute(game, focusPlayer.id))}>处刑</button>
-            <button className="btn ghost" type="button" data-sound="phase" onClick={() => applyNight(spare(game))}>跳过</button>
+            <button className="btn danger" type="button" data-sound="manual" disabled={!focusPlayer || !!executeBlock(game, focusPlayer.id)} onClick={() => focusPlayer && onChange(execute(game, focusPlayer.id))}>处刑</button>
+            <button className="btn ghost" type="button" data-sound="skip" onClick={() => applyNight(spare(game))}>跳过</button>
           </> : null}
           {review ? <button className="btn go" type="button" autoFocus onClick={() => setReviewing(false)}>返回结算</button> : null}
           {soundControl}
@@ -480,6 +493,7 @@ export function Play({
         }}>
           <div className="sheet-card match-sheet" role="dialog" aria-modal="true" aria-labelledby="roster-title" onClick={(event) => event.stopPropagation()}>
             <h2 id="roster-title">本局名册</h2>
+            {game.scenario.dealMode && <p>本局种子 {game.scenario.seed}</p>}
             <table className="match-roster">
               <thead><tr><th scope="col">角色</th><th scope="col">名额</th><th scope="col">已证实</th><th scope="col">仅自称</th></tr></thead>
               <tbody>{tallies.map((row) => <tr key={row.role} data-overflow={guidance && row.overflow}>
@@ -501,7 +515,7 @@ export function Play({
             <div className="sheet-actions">
               {(["trusted", "suspect", "none"] as const).map((mark) => (
                 <button key={mark} className="btn ghost" data-sound="manual" autoFocus={mark === "trusted"} type="button" onClick={() => {
-                  audio.interact("mark");
+                  audio.interact(mark === "none" ? "erase" : "mark");
                   onChange(setMark(game, markedSeat.id, mark));
                   setMarkedSeat(null);
                 }}>{markLabels[mark]}</button>
@@ -530,10 +544,12 @@ export function Play({
         <RoleCard faction={dragView.faction} role={dragView.role} seat={dragPlayer.seat} label={dragView.label} />
       </div> : null}
       {cutscene === "deal" ? <CardDeal board={board} seats={seats} onSkip={advanceCutscene} /> : null}
-      {cutscene && cutscene !== "deal" ? <NightTransition key={`${night}-${cutscene}`} stage={cutscene} night={night} onSkip={advanceCutscene} /> : null}
+      {cutscene && cutscene !== "deal" ? <NightTransition key={`${night}-${cutscene}`} stage={cutscene} night={night} snow={game.scenario.id.startsWith("blizzard-")} onSkip={advanceCutscene} /> : null}
       {isDawn && !cutscene ? <DawnNotice
         key={`${night}-${announced}`}
+        audio={audio}
         board={board}
+        houses={houses}
         night={night}
         notice={pending[0]}
         identity={announcedFace}
@@ -541,20 +557,23 @@ export function Play({
         endReason={pending.length <= 1 ? game.endReason : ""}
         onConfirm={confirmDeath}
       /> : null}
+      {street && <StreetDialog audio={audio} houses={houses} title={street.title} frames={street.frames} focus={focus} onClose={() => setStreet(null)}
+        notices={street.testimony ? rounds.flatMap((round) => round.period === "night" ? round.notices : []) : undefined}
+        onSelect={(id) => { audio.interact("peek"); setFocus(id); setSeatNote(id); setStreet(null); }}/>}
       {game.modal === "reveal" && executedPlayer && executedFace && !cutscene ? (
         <div className="overlay">
           <div className="sheet-card match-sheet reveal-sheet" role="dialog" aria-modal="true" aria-labelledby="reveal-title">
             <h2 id="reveal-title">身份公示</h2>
             <RoleCard faction={executedFace.faction} role={executedFace.role} seat={executedPlayer.seat} dead cross="x" big label={executedFace.label} />
             {game.revealText.split("\n").filter((line) => line.trim() && !/口供|遗言/.test(line)).map((line, index) => <p className="bubble" key={index}>{line}</p>)}
-            <button className="btn go" type="button" autoFocus onClick={() => applyNight(acknowledgeReveal(game))}>
+            <button className="btn go" type="button" data-sound="manual" autoFocus onClick={() => applyNight(acknowledgeReveal(game))}>
               {game.pendingNight ? "进入黑夜" : "查看结局"}
             </button>
           </div>
         </div>
       ) : null}
       {game.modal === "end" && !cutscene && !review && game.status === "won" ? (
-        <Settlement
+        <Settlement won
           title="找出黑手党"
           message={victoryMessage(cleanWin)}
           record={levelRecord}
@@ -570,7 +589,7 @@ export function Play({
         />
       ) : null}
       {game.modal === "end" && !cutscene && !review && game.status !== "won" ? (
-        <Settlement
+        <Settlement won={false}
           title="你输了"
           message={game.endReason}
           record={levelRecord}
@@ -607,7 +626,8 @@ function deathCaption(person: PlayerState, notices: { personId: string; cause: s
   return cause ? `死因 · ${cause}` : "身份已经公开。";
 }
 
-function Settlement({ title, message, record, remark, actions }: {
+function Settlement({ won, title, message, record, remark, actions }: {
+  won: boolean;
   title: string;
   message: string;
   record: { games: number; wins: number; streak: number } | null;
@@ -617,8 +637,13 @@ function Settlement({ title, message, record, remark, actions }: {
   return (
     <div className="overlay">
       <div className="sheet-card match-sheet settlement" role="dialog" aria-modal="true" aria-labelledby="settlement-title">
-        <p className="sheet-kicker">对局结算</p>
-        <h2 id="settlement-title">{title}</h2>
+        <header className="settlement-heading" data-won={won}>
+          <div><p className="sheet-kicker">结案报告</p><h2 id="settlement-title">{title}</h2></div>
+          <svg className="verdict-seal" viewBox="0 0 56 56" aria-hidden="true">
+            <circle cx="28" cy="28" r="24"/><circle className="seal-inner" cx="28" cy="28" r="20.5"/>
+            {won ? <path d="m16 28 8 8 16-18"/> : <path d="M16 18h24v16H29l-7 6v-6h-6ZM21 26h14"/>}
+          </svg>
+        </header>
         {message ? <p className="settlement-message">{message}</p> : null}
         {record ? <dl className="settlement-stats">
           <div><dt>本关胜率</dt><dd>{formatWinRate(record)}</dd></div>

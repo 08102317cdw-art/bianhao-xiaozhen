@@ -1,10 +1,11 @@
 import { useId, useLayoutEffect, useRef } from "react";
-import { CaseSketch } from "./SketchArt.tsx";
+import { NightStreet } from "./NightStreet.tsx";
 import "./night-transition.css";
 
-export function NightTransition({ stage, night, onSkip }: {
+export function NightTransition({ stage, night, snow, onSkip }: {
   stage: "night" | "attack";
   night: number;
+  snow: boolean;
   onSkip: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -32,17 +33,15 @@ export function NightTransition({ stage, night, onSkip }: {
       }}
     >
       <div className="night-scene__inner">
-        <div className="night-scene__art" aria-hidden="true">
-          <CaseSketch motif={stage} />
-        </div>
+        <div className="night-scene__art"><NightStreet snow={snow} attack={attack}/></div>
         <p className="night-scene__round">第 {night} 夜</p>
         <h2 id={titleId}>{attack ? "夜袭" : "入夜"}</h2>
         <p id={descriptionId} className="night-scene__description">
           {attack
             ? "天亮后公布遇害身份。"
-            : "夜间行动开始，各角色按技能结算。"}
+            : snow ? "风雪盖过了山庄里的脚步声。" : "街灯下，一扇门轻轻开了。"}
         </p>
-        <button className="night-scene__skip" type="button" onClick={onSkip} autoFocus>跳过</button>
+        <button className="night-scene__skip" type="button" data-sound="skip" onClick={onSkip} autoFocus>跳过</button>
       </div>
     </dialog>
   );

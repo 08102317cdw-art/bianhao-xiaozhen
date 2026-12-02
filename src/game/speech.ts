@@ -46,15 +46,10 @@ export function speak(input: SpeechInput, nameOf: (id: string) => string): State
     case "watch": {
       visits([kind.house]);
       controlled(actorId, false);
-      facts.push({
-        k: "watch",
-        night,
-        watcher: actorId,
-        house: kind.house,
-        visitors: kind.visitors,
-      });
-      const seen = kind.visitors.length ? `${kind.visitors.map(nm).join("、")}来过。` : "无人上门。";
-      text = `${n}，我观察${visit(kind.house)}的住处。除我之外，${seen}`;
+      const visitor = kind.visitor === actorId ? undefined : kind.visitor;
+      facts.push({ k: "sighting", night, watcher: actorId, house: kind.house, visitor });
+      const seen = visitor ? `我认出了${nm(visitor)}。` : "除我之外，无人上门。";
+      text = `${n}，我守在${visit(kind.house)}门外。${seen}`;
       break;
     }
     case "protect": {
@@ -77,11 +72,15 @@ export function speak(input: SpeechInput, nameOf: (id: string) => string): State
       text = `${n}，我查了${visit(kind.target)}。在我的查验中，这个人显示为${factionLabel(kind.faction)}。`;
       break;
     }
-    case "track": {
+    case "track":
+    case "journal": {
       visits([kind.target]);
       controlled(actorId, false);
-      facts.push({ k: "visits", night, who: kind.target, tos: kind.tos });
-      text = `${n}，我跟踪${visit(kind.target)}。我看到的去向是：${destPhrase(kind.tos, nm)}。`;
+      const tos = kind.tos.slice(0, 1);
+      facts.push({ k: "visits", night, who: kind.target, tos });
+      text = kind.type === "track"
+        ? `${n}，我跟踪${visit(kind.target)}。我看到的去向是：${destPhrase(tos, nm)}。`
+        : `${n}，我采访了${visit(kind.target)}。我打听到的当晚去向是：${destPhrase(tos, nm)}。`;
       break;
     }
     case "sheriff": {
@@ -130,9 +129,10 @@ export function speak(input: SpeechInput, nameOf: (id: string) => string): State
       break;
     }
     case "swap": {
-      visits([kind.a, kind.b]);
+      visits([kind.a]);
       controlled(actorId, false);
-      text = `${n} 对调${visit(kind.a)}与${visit(kind.b)}`;
+      facts.push({ k: "swap", night, a: kind.a, b: kind.b });
+      text = `${n}，我到${visit(kind.a)}办理换门，把这户和${nm(kind.b)}的门牌对调了。`;
       break;
     }
     case "alert": {
@@ -148,18 +148,14 @@ export function speak(input: SpeechInput, nameOf: (id: string) => string): State
       break;
     }
     case "bounty": {
-      visits(kind.visited ? [kind.target] : []);
+      const destination = kind.visitedId ?? kind.target;
+      visits(kind.visited ? [destination] : []);
       controlled(actorId, false);
       facts.push({ k: "trueFaction", who: kind.target, faction: kind.faction });
       const door = kind.visited ? "上门" : "留家";
-      text = `契约${kind.visited ? visit(kind.target) : nm(kind.target)}，真实阵营：${factionLabel(kind.faction)}。${n} ${door}`;
-      break;
-    }
-    case "journal": {
-      visits([kind.target]);
-      controlled(actorId, false);
-      facts.push({ k: "visits", night, who: kind.target, tos: kind.tos });
-      text = `${n}，我采访了${visit(kind.target)}。我打听到的当晚去向是：${destPhrase(kind.tos, nm)}。`;
+      text = kind.visited && destination !== kind.target
+        ? `契约对象是${nm(kind.target)}，真实阵营：${factionLabel(kind.faction)}。${n}，我抵达了${visit(destination)}。`
+        : `契约${kind.visited ? visit(kind.target) : nm(kind.target)}，真实阵营：${factionLabel(kind.faction)}。${n} ${door}`;
       break;
     }
     case "kill": {
@@ -212,7 +208,9 @@ export function speak(input: SpeechInput, nameOf: (id: string) => string): State
     }
   }
 
-  return { night, formatRole, text, facts };
+  const action = kind.type === "alert" && !kind.on ? "idle"
+    : kind.type === "guard" && kind.intercepted ? "intercept" : kind.type;
+  return { night, formatRole, action, text, facts };
 }
 
 function destPhrase(tos: string[], nameOf: (id: string) => string): string {

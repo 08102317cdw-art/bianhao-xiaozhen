@@ -1,4 +1,4 @@
-import { factionOfRole, roleName, staysHome } from "./roles.ts";
+import { factionOfRole, roleName, staysHome, ROLE_ORDER } from "./roles.ts";
 import type {
   Bundle,
   ConflictItem,
@@ -11,10 +11,6 @@ import type {
 interface Tagged {
   fact: Fact;
   bundle: Bundle;
-}
-
-function listKey(ids: string[]): string {
-  return [...ids].sort().join(",");
 }
 
 export function ironFacts(state: GameState): Fact[] {
@@ -39,6 +35,7 @@ export function ironFacts(state: GameState): Fact[] {
       facts.push({ k: "killOutcome", night: death.night, who: death.playerId, outcome: "died" });
     }
     if ((death.cause === "hunter" || death.cause === "veteran") && death.hostId) {
+      if (!death.cleaned || death.cause === "hunter") facts.push({ k: "visited", night: death.night, who: death.playerId, to: death.hostId });
       facts.push({ k: "role", who: death.hostId, role: death.cause });
       facts.push({ k: "trueFaction", who: death.hostId, faction: "neutral" });
     }
@@ -84,7 +81,7 @@ export function publicBundles(state: GameState): Bundle[] {
   return bundles;
 }
 
-export function findConflicts(bundles: Bundle[], nameOf: (id: string) => string): ConflictItem[] {
+export function findConflicts(bundles: Bundle[], nameOf: (id: string) => string, archives: GameState["archives"] = []): ConflictItem[] {
   const tagged: Tagged[] = bundles.flatMap((bundle) => bundle.facts.map((fact) => ({ fact, bundle })));
   const items: ConflictItem[] = [];
   const seen = new Set<string>();
@@ -103,69 +100,41 @@ export function findConflicts(bundles: Bundle[], nameOf: (id: string) => string)
     });
   };
 
-  const visits = tagged.filter((t) => t.fact.k === "visits");
-  const byVisit = new Map<string, Tagged[]>();
-  for (const item of visits) {
-    if (item.fact.k !== "visits") continue;
-    const key = `${item.fact.night}:${item.fact.who}`;
-    const list = byVisit.get(key) ?? [];
-    list.push(item);
-    byVisit.set(key, list);
-  }
-  for (const [key, group] of byVisit) {
-    const night = key.split(":")[0] ?? "";
-    const who = key.slice(night.length + 1);
-    for (let i = 0; i < group.length; i++) {
-      for (let j = i + 1; j < group.length; j++) {
-        const fi = group[i]!;
-        const fj = group[j]!;
-        if (fi.fact.k !== "visits" || fj.fact.k !== "visits") continue;
-        if (listKey(fi.fact.tos) !== listKey(fj.fact.tos)) {
-          clash(fi, fj, `第${night}夜，${nameOf(who)}的去向对不上。`);
-        }
+  const legacyNights = new Set(archives.filter((a) => !a.singleVisit).map((a) => a.night));
+  type Route = { item: Tagged; night: number; who: string; tos: string[]; complete: boolean };
+  const routes: Route[] = [];
+  const doorLists: { item: Tagged; night: number; house: string; present: string[] }[] = [];
+  for (const item of tagged) {
+    const f = item.fact;
+    if (f.k === "visits") {
+      routes.push({ item, night: f.night, who: f.who, tos: f.tos, complete: true });
+    } else if (f.k === "visited") {
+      routes.push({ item, night: f.night, who: f.who, tos: [f.to], complete: !legacyNights.has(f.night) });
+    } else if (f.k === "sighting" || f.k === "watch") {
+      const named = f.k === "watch" ? f.visitors : f.visitor ? [f.visitor] : [];
+      const present = [f.watcher, ...named];
+      for (const who of present) {
+        routes.push({ item, night: f.night, who, tos: [f.house], complete: !legacyNights.has(f.night) });
       }
+      // 只有无人来访的口供及旧版完整名单，才排除未被点名的人。
+      if (f.k === "watch" || !named.length) doorLists.push({ item, night: f.night, house: f.house, present });
     }
   }
-
-  const watches = tagged.filter((t) => t.fact.k === "watch");
-  const byHouse = new Map<string, Tagged[]>();
-  for (const item of watches) {
-    if (item.fact.k !== "watch") continue;
-    const key = `${item.fact.night}:${item.fact.house}`;
-    const list = byHouse.get(key) ?? [];
-    list.push(item);
-    byHouse.set(key, list);
-  }
-  for (const [key, group] of byHouse) {
-    const night = key.split(":")[0] ?? "";
-    const house = key.slice(night.length + 1);
-    const fullOf = (item: Tagged) => {
-      if (item.fact.k !== "watch") return "";
-      return listKey([...item.fact.visitors, item.fact.watcher]);
-    };
-    for (let i = 0; i < group.length; i++) {
-      for (let j = i + 1; j < group.length; j++) {
-        if (fullOf(group[i]!) !== fullOf(group[j]!)) {
-          clash(group[i]!, group[j]!, `第${night}夜，${nameOf(house)}门外的访客名单对不上。`);
-        }
-      }
+  const byPerson = new Map<string, Route[]>();
+  for (const route of routes) {
+    const { item, night, who, tos } = route;
+    const key = `${night}:${who}`;
+    const others = byPerson.get(key) ?? [];
+    for (const other of others) {
+      const disagrees = route.complete && other.tos.some((to) => !tos.includes(to))
+        || other.complete && tos.some((to) => !other.tos.includes(to));
+      if (disagrees) clash(item, other.item, `第${night}夜，${nameOf(who)}的去向对不上。`);
     }
-  }
-
-  for (const watch of watches) {
-    if (watch.fact.k !== "watch") continue;
-    const full = new Set([...watch.fact.visitors, watch.fact.watcher]);
-    for (const visit of visits) {
-      if (visit.fact.k !== "visits") continue;
-      if (visit.fact.night !== watch.fact.night) continue;
-      const went = visit.fact.tos.includes(watch.fact.house);
-      const listed = full.has(visit.fact.who);
-      if (went !== listed) {
-        clash(
-          watch,
-          visit,
-          `第${watch.fact.night}夜，${nameOf(visit.fact.who)}是否到过${nameOf(watch.fact.house)}家，两份记录相反。`,
-        );
+    others.push(route);
+    byPerson.set(key, others);
+    for (const door of doorLists) {
+      if (door.night === night && tos.includes(door.house) && !door.present.includes(who)) {
+        clash(item, door.item, `第${night}夜，${nameOf(who)}是否到过${nameOf(door.house)}家，两份记录相反。`);
       }
     }
   }
@@ -322,7 +291,7 @@ export function deckTallies(state: GameState): TallyRow[] {
     }
   }
   const roles = new Set([...deck.keys(), ...confirmed.keys(), ...claims.keys()]);
-  return [...roles].map((role) => {
+  return ROLE_ORDER.filter((role) => roles.has(role)).map((role) => {
     const d = deck.get(role) ?? 0;
     const c = confirmed.get(role) ?? 0;
     const k = claims.get(role) ?? 0;

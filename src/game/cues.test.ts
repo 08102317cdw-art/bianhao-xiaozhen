@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { effectCue, latestExecutionFaction } from "./cues.ts";
 import { createGame, dismissDawn, execute, toJudgement } from "./game.ts";
-import { tutorial } from "./scenarios.ts";
+import { tutorial } from "./fixtures/scenarios.ts";
 
 describe("result cues", () => {
   it("plays the correct sting only for an evil execution, and celebration only for a win", () => {

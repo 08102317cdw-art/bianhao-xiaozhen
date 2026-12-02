@@ -1,0 +1,137 @@
+{
+  "town_testimony_doctor": {
+    "type": "audio",
+    "url": "https://d16qq0o35va7kz.cloudfront.net/images/68a1c330-8001-7014-5930-35880d5da0e6/1796180647440_01M8TBB7GGMZVF61XSXP9J51VH.mp3"
+  },
+  "town_testimony_inspector": {
+    "type": "audio",
+    "url": "https://d16qq0o35va7kz.cloudfront.net/images/68a1c330-8001-7014-5930-35880d5da0e6/1796180634138_01M8TBATGTYHE69JABQR53E43S.mp3"
+  },
+  "town_testimony_watcher": {
+    "type": "audio",
+    "url": "https://d16qq0o35va7kz.cloudfront.net/images/68a1c330-8001-7014-5930-35880d5da0e6/1796180640169_01M8TBB0D9MM8V5PC40B9M7JCJ.mp3"
+  },
+  "town_testimony_question": {
+    "type": "audio",
+    "url": "https://d16qq0o35va7kz.cloudfront.net/images/68a1c330-8001-7014-5930-35880d5da0e6/1796180652549_01M8TBBCG58HA29DT9JDXTG7T2.mp3"
+  },
+  "town_cards_riffle": {
+    "animation": null,
+    "aspect_ratio": null,
+    "compression_suggestion": "original",
+    "description": "Real close-miked playing-card Foley for a 1.76 second game shuffle/deal animation. Brief deck grip and a dry cloth contact. At 0.15 seconds an unmistakable rapid papery riffle of a split deck, at 0.54 a short second riffle, at 0.8 the deck is squared with a soft wooden thud, and from 1.0 to 1.65 a few individual dry card slides and taps as playing cards land on a felt-covered wooden table. Quiet isolated small room. Natural transients, no voice, score, digital beep, swoosh, or echo.",
+    "duration_secs": 1.96,
+    "loop": false,
+    "opus_url": "https://d2oir5eh8rty2e.cloudfront.net/assets/sounds/effect/direct_asset_generation_01M8RQBFM5EXEGY28B52EG965C_a421c053-fb8e-4b1b-88be-eb557c0ff7e3_c570bcfe-2376-4412-89a1-a78a74a99365.ogg",
+    "prompt": "Real close-miked playing-card Foley for a 1.76 second game shuffle/deal animation. Brief deck grip and a dry cloth contact. At 0.15 seconds an unmistakable rapid papery riffle of a split deck, at 0.54 a short second riffle, at 0.8 the deck is squared with a soft wooden thud, and from 1.0 to 1.65 a few individual dry card slides and taps as playing cards land on a felt-covered wooden table. Quiet isolated small room. Natural transients, no voice, score, digital beep, swoosh, or echo.",
+    "subtype": "effect",
+    "type": "audio",
+    "url": "https://d2oir5eh8rty2e.cloudfront.net/assets/sounds/effect/direct_asset_generation_01M8RQBFM5EXEGY28B52EG965C_a421c053-fb8e-4b1b-88be-eb557c0ff7e3_c570bcfe-2376-4412-89a1-a78a74a99365.mp3"
+  },
+  "town_night_door": {
+    "animation": null,
+    "aspect_ratio": null,
+    "compression_suggestion": "original",
+    "description": "Real Foley for an old Chinese village at night, near silence and a very gentle far-away air at the very beginning. Around half a second hear the unmistakable tiny rattle of a wooden door latch, then an old wooden door slowly pushed ajar, soft short hinge creak that pans slightly outward. A single careful step across a threshold, then quiet night air fades. Intimate and believable, no spooky stinger or jump scare, no metal slam, no voices or music. One continuous quiet sound from one location.",
+    "duration_secs": 2.84,
+    "loop": false,
+    "opus_url": "https://d2oir5eh8rty2e.cloudfront.net/assets/sounds/effect/direct_asset_generation_01M8RQB88APWNHZ9Z5P6WJW9YV_3ed68d61-b1c2-4176-8326-b110bf550299_13a12997-79ae-464e-b593-c346c4c9edf5.ogg",
+    "prompt": "Real Foley for an old Chinese village at night, near silence and a very gentle far-away air at the very beginning. Around half a second hear the unmistakable tiny rattle of a wooden door latch, then an old wooden door slowly pushed ajar, soft short hinge creak that pans slightly outward. A single careful step across a threshold, then quiet night air fades. Intimate and believable, no spooky stinger or jump scare, no metal slam, no voices or music. One continuous quiet sound from one location.",
+    "subtype": "effect",
+    "type": "audio",
+    "url": "https://d2oir5eh8rty2e.cloudfront.net/assets/sounds/effect/direct_asset_generation_01M8RQB88APWNHZ9Z5P6WJW9YV_3ed68d61-b1c2-4176-8326-b110bf550299_13a12997-79ae-464e-b593-c346c4c9edf5.mp3"
+  },
+  "town_night_steps": {
+    "animation": null,
+    "aspect_ratio": null,
+    "compression_suggestion": "original",
+    "description": "Isolated realistic Foley, two careful soft-soled footsteps on an old lightly wet stone lane at night, around 0.2 and 0.65 second, with a whisper of coat fabric movement. Close, isolated, soft, dry mix and greatly reduced atmospheric bed, no heel clacks, no speech, no music, no other people. Neutral stealthy walking, for any character, not horror.",
+    "duration_secs": 1.85,
+    "loop": false,
+    "opus_url": "https://d2oir5eh8rty2e.cloudfront.net/assets/sounds/effect/direct_asset_generation_01M8RQB1SYJ1690N4S9NRJGK4F_b456f117-f57c-4670-8a17-bb2ecc142b74_f181df71-f336-4311-b634-d2d51976407e.ogg",
+    "prompt": "Isolated realistic Foley, two careful soft-soled footsteps on an old lightly wet stone lane at night, around 0.2 and 0.65 second, with a whisper of coat fabric movement. Close, isolated, soft, dry mix and greatly reduced atmospheric bed, no heel clacks, no speech, no music, no other people. Neutral stealthy walking, for any character, not horror.",
+    "subtype": "effect",
+    "type": "audio",
+    "url": "https://d2oir5eh8rty2e.cloudfront.net/assets/sounds/effect/direct_asset_generation_01M8RQB1SYJ1690N4S9NRJGK4F_b456f117-f57c-4670-8a17-bb2ecc142b74_f181df71-f336-4311-b634-d2d51976407e.mp3"
+  },
+  "town_evidence_stamp": {
+    "animation": null,
+    "aspect_ratio": null,
+    "compression_suggestion": "original",
+    "description": "One close isolated detective evidence Foley: a soft but confident mechanical rubber stamp comes down on thick paper on a wood desk around 0.15 second, weighty dry wooden knock, a tiny paper rustle and spring rebound, then silence. No music, voice, rhythmic repeated stamps, or reverb. Warm and tactile, not harsh.",
+    "duration_secs": 0.63,
+    "loop": false,
+    "opus_url": "https://d2oir5eh8rty2e.cloudfront.net/assets/sounds/effect/direct_asset_generation_01M8RQBPQT8G9R0AKZTC1MD3E6_e251f076-464c-4019-a4ce-47e31b69cd62_0fbdb4d9-aa69-4557-86c2-8f8e7f20b113.ogg",
+    "prompt": "One close isolated detective evidence Foley: a soft but confident mechanical rubber stamp comes down on thick paper on a wood desk around 0.15 second, weighty dry wooden knock, a tiny paper rustle and spring rebound, then silence. No music, voice, rhythmic repeated stamps, or reverb. Warm and tactile, not harsh.",
+    "subtype": "effect",
+    "type": "audio",
+    "url": "https://d2oir5eh8rty2e.cloudfront.net/assets/sounds/effect/direct_asset_generation_01M8RQBPQT8G9R0AKZTC1MD3E6_e251f076-464c-4019-a4ce-47e31b69cd62_0fbdb4d9-aa69-4557-86c2-8f8e7f20b113.mp3"
+  },
+  "blizzard-lodge": {
+    "url": "https://d16qq0o35va7kz.cloudfront.net/images/68a1c330-8001-7014-5930-35880d5da0e6/1796125105331_01M8RPC75KREXWN6039MXB9A21.jpg",
+    "type": "image"
+  },
+  "ring-road": {
+    "url": "https://d16qq0o35va7kz.cloudfront.net/images/68a1c330-8001-7014-5930-35880d5da0e6/1796125093987_01M8RPBW33H0GWF9PR3VGEH7NV.jpg",
+    "type": "image"
+  },
+  "case-closed": {
+    "url": "https://d16qq0o35va7kz.cloudfront.net/images/68a1c330-8001-7014-5930-35880d5da0e6/1796125088026_01M8RPBP8TNK4DABWGTTFQ58JE.mp3",
+    "type": "audio"
+  },
+  "case-files": {
+    "url": "https://d16qq0o35va7kz.cloudfront.net/images/68a1c330-8001-7014-5930-35880d5da0e6/1796125082041_01M8RPBGDS7KFXYDSND1H5B4X0.mp3",
+    "type": "audio"
+  },
+  "case-seal": {
+    "url": "https://d16qq0o35va7kz.cloudfront.net/images/68a1c330-8001-7014-5930-35880d5da0e6/1796125098357_01M8RPC0BN6GYXDDKC8AEHWD97.mp3",
+    "type": "audio"
+  },
+  "first-light": {
+    "url": "https://d16qq0o35va7kz.cloudfront.net/images/68a1c330-8001-7014-5930-35880d5da0e6/1796125122305_01M8RPCQR1YJHR894J9FBTBB5H.mp3",
+    "type": "audio"
+  },
+  "shutter": {
+    "url": "https://d16qq0o35va7kz.cloudfront.net/images/68a1c330-8001-7014-5930-35880d5da0e6/1796125115981_01M8RPCHJDC6649GV4BYP1HBWC.mp3",
+    "type": "audio"
+  },
+  "town_inquiry_score": {
+    "animation": null,
+    "aspect_ratio": null,
+    "compression_suggestion": "original",
+    "description": "原创侦探室内乐。玩家在夜雨刚停的中国小镇翻开案卷，专心比对证词。72 BPM，四拍，14个小节左右的无缝循环。近距离毛毡钢琴奏稀疏的三音疑问动机，温暖的低音单簧管轻轻呼应，中提琴极轻的拨弦像犹豫的脚步。自然木房间感，手机扬声器上清晰，留出大量安静空间。旋律末尾自然接回开头。不要人声、鼓组、夸张悬疑上升音或惊吓音，不借用现有影视主题。",
+    "duration_secs": 43.32841666666667,
+    "loop": true,
+    "opus_url": "https://d2oir5eh8rty2e.cloudfront.net/assets/sounds/music/direct_asset_generation_01M8RP6ZXN87TP5A60R17TTA29_a309824b-40d3-424e-aacf-12bbef5a5028_a16e1665-a2ac-4516-8755-1c59d8240a21.ogg",
+    "prompt": "原创侦探室内乐。玩家在夜雨刚停的中国小镇翻开案卷，专心比对证词。72 BPM，四拍，14个小节左右的无缝循环。近距离毛毡钢琴奏稀疏的三音疑问动机，温暖的低音单簧管轻轻呼应，中提琴极轻的拨弦像犹豫的脚步。自然木房间感，手机扬声器上清晰，留出大量安静空间。旋律末尾自然接回开头。不要人声、鼓组、夸张悬疑上升音或惊吓音，不借用现有影视主题。",
+    "subtype": "music",
+    "type": "audio",
+    "url": "https://d2oir5eh8rty2e.cloudfront.net/assets/sounds/music/direct_asset_generation_01M8RP6ZXN87TP5A60R17TTA29_a309824b-40d3-424e-aacf-12bbef5a5028_a16e1665-a2ac-4516-8755-1c59d8240a21.mp3"
+  },
+  "town_folio_turn": {
+    "animation": null,
+    "aspect_ratio": null,
+    "compression_suggestion": "original",
+    "description": "Clearly audible, real close-mic detective desk Foley. Immediately open one heavy paper folder, then a single distinct page swipe and a light wooden desk tap, all in the first 0.85 second, followed by a short neutral tail. Prominent crisp papery rustle, moderate loudness with clean dynamics (peak near -5 dBFS), recorded close and intelligible on small mobile speakers. Exactly one folder/page action. No music, people, footsteps, room tone, or stereo gimmicks.",
+    "duration_secs": 1.67,
+    "loop": false,
+    "opus_url": "https://d2oir5eh8rty2e.cloudfront.net/assets/sounds/effect/direct_asset_generation_01M8RQPQB190QMSN26PQVE18SB_c78e27f1-1e35-4785-bcc5-ef35ef6ed763_49182877-df31-4015-add5-2684f0bb00b6.ogg",
+    "prompt": "Clearly audible, real close-mic detective desk Foley. Immediately open one heavy paper folder, then a single distinct page swipe and a light wooden desk tap, all in the first 0.85 second, followed by a short neutral tail. Prominent crisp papery rustle, moderate loudness with clean dynamics (peak near -5 dBFS), recorded close and intelligible on small mobile speakers. Exactly one folder/page action. No music, people, footsteps, room tone, or stereo gimmicks.",
+    "subtype": "effect",
+    "type": "audio",
+    "url": "https://d2oir5eh8rty2e.cloudfront.net/assets/sounds/effect/direct_asset_generation_01M8RQPQB190QMSN26PQVE18SB_c78e27f1-1e35-4785-bcc5-ef35ef6ed763_49182877-df31-4015-add5-2684f0bb00b6.mp3"
+  },
+  "town_night_score": {
+    "animation": null,
+    "aspect_ratio": null,
+    "compression_suggestion": "original",
+    "description": "原创无缝循环的夜间侦查配乐，谨慎而安静，64 BPM。遥远的一声木制屋梁轻响，低音单簧管以低沉的长音描绘沉睡的小镇，极稀疏的钢琴三音动机和轻微弓弦泛音，偶有细弱雨滴落在屋檐。给推理留下沉默。手机也听得清的中低音，无人声无重鼓无突发惊吓，不暗示任何角色是否有罪，结尾自然回到开头。",
+    "duration_secs": 26.679729166666668,
+    "loop": true,
+    "opus_url": "https://d2oir5eh8rty2e.cloudfront.net/assets/sounds/music/direct_asset_generation_01M8RP6RFRDCM9B4ZJK66EN2P0_72cdb515-93fc-4562-a3c7-3345d6b40c1a_0f49f84e-4dc7-47a9-8d47-1ece69bb29dd.ogg",
+    "prompt": "原创无缝循环的夜间侦查配乐，谨慎而安静，64 BPM。遥远的一声木制屋梁轻响，低音单簧管以低沉的长音描绘沉睡的小镇，极稀疏的钢琴三音动机和轻微弓弦泛音，偶有细弱雨滴落在屋檐。给推理留下沉默。手机也听得清的中低音，无人声无重鼓无突发惊吓，不暗示任何角色是否有罪，结尾自然回到开头。",
+    "subtype": "music",
+    "type": "audio",
+    "url": "https://d2oir5eh8rty2e.cloudfront.net/assets/sounds/music/direct_asset_generation_01M8RP6RFRDCM9B4ZJK66EN2P0_72cdb515-93fc-4562-a3c7-3345d6b40c1a_0f49f84e-4dc7-47a9-8d47-1ece69bb29dd.mp3"
+  }
+}

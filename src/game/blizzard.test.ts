@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blizzardCases } from "./blizzard.ts";
+import { blizzardCases } from "./fixtures/blizzard.ts";
 import { acknowledgeReveal, createGame, dismissDawn, execute, inquire, spare, toJudgement } from "./game.ts";
 import { resolveNight } from "./night.ts";
 import { AFFILIATIONS, affiliationOfRole, factionOfRole, membershipLabel, ROLE_ORDER } from "./roles.ts";

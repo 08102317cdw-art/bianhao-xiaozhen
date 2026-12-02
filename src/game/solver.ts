@@ -101,7 +101,7 @@ export function rejectionReason(state: GameState, assignment: Map<string, RoleId
     const wrongScrambler = state.players.some((person) => person.testimonyNight > 0
       && assignment.get(person.id) === "scrambler" && scramblerMatches(state, person.id, assignment, killers));
     if (wrongScrambler) continue;
-    const conflicts = findConflicts([...bundles, { id: "hyp", title: "假设", trusted: true, facts: hypothesisFacts(state, assignment, killers) }], nameOf);
+    const conflicts = findConflicts([...bundles, { id: "hyp", title: "假设", trusted: true, facts: hypothesisFacts(state, assignment, killers) }], nameOf, state.archives);
     if (!conflicts.length) return null;
     reason = conflicts[0]!.reason;
   }
@@ -145,7 +145,8 @@ function hypothesisFacts(state: GameState, assignment: Map<string, RoleId>, kill
     for (const death of state.deaths) {
       if (death.night !== archive.night) continue;
       if ((death.cause === "night-kill" || death.cause === "bodyguard") && killer) {
-        if (killer === death.playerId) {
+        const canRedirect = [...alive].some((id) => assignment.get(id) === "swapper");
+        if (killer === death.playerId && (death.cause === "bodyguard" || !canRedirect)) {
           facts.push({ k: "visits", night: archive.night, who: killer, tos: ["__impossible__"] });
           facts.push({ k: "visits", night: archive.night, who: killer, tos: [] });
         }
@@ -154,30 +155,22 @@ function hypothesisFacts(state: GameState, assignment: Map<string, RoleId>, kill
           facts.push({ k: "visits", night: archive.night, who: killer, tos: [destination] });
         }
       }
-      if ((death.cause === "hunter" || death.cause === "veteran") && death.hostId) {
-        facts.push({ k: "visits", night: archive.night, who: death.playerId, tos: [death.hostId] });
-      }
       if (death.cleaned) {
-        const janitor = [...assignment.entries()].find(([id, role]) => role === "janitor" && alive.has(id))?.[0];
-        if (!janitor || janitor === killer || janitor === death.playerId) {
+        const janitors = [...alive].filter((id) => assignment.get(id) === "janitor" && id !== killer);
+        if (!janitors.length) {
           facts.push({ k: "visits", night: archive.night, who: death.playerId, tos: ["__no_janitor__"] });
           facts.push({ k: "visits", night: archive.night, who: death.playerId, tos: [] });
-        } else {
-          facts.push({ k: "visits", night: archive.night, who: janitor, tos: [death.playerId] });
+        } else if (janitors.length === 1) {
+          facts.push({ k: "visits", night: archive.night, who: janitors[0]!, tos: [death.playerId] });
         }
       }
     }
     const blocked = blockedSpeakers(state, assignment, archive.night);
-    if (blocked.length > 1) {
-      facts.push({ k: "visits", night: archive.night, who: blocked[0]!, tos: ["__two_blocks__"] });
-      facts.push({ k: "visits", night: archive.night, who: blocked[0]!, tos: [] });
-    } else if (blocked.length === 1) {
-      const consort = [...assignment.entries()].find(([id, role]) => role === "consort" && alive.has(id) && id !== killer)?.[0];
-      if (!consort) {
-        facts.push({ k: "controlled", night: archive.night, who: blocked[0]!, value: false });
-      } else {
-        facts.push({ k: "visits", night: archive.night, who: consort, tos: [blocked[0]!] });
-      }
+    const blockers = [...alive].filter((id) => assignment.get(id) === "consort" && id !== killer);
+    if (blocked.length > blockers.length) {
+      facts.push({ k: "controlled", night: archive.night, who: blocked[0]!, value: false });
+    } else if (blocked.length === 1 && blockers.length === 1) {
+      facts.push({ k: "visits", night: archive.night, who: blockers[0]!, tos: [blocked[0]!] });
     }
   }
   return facts;

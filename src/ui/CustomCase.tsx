@@ -25,7 +25,7 @@ export function CustomCase({ draft, onChange, onReview }: {
     }}>
       <label>案件名称<input maxLength={24} placeholder="自制案件" value={draft.title} onChange={(event) => onChange({ ...draft, title: event.target.value })} /></label>
       <div className="case-editor-settings">
-        <label>种子<input inputMode="numeric" maxLength={9} value={draft.seed} onChange={(event) => onChange({ ...draft, seed: event.target.value.replace(/\D/g, "") })} /></label>
+        <label>复现种子<input placeholder="留空则每局随机" inputMode="numeric" maxLength={9} value={draft.seed} onChange={(event) => onChange({ ...draft, seed: event.target.value.replace(/\D/g, "") })} /></label>
         <label>每日问询次数
           <select value={draft.inquiries} onChange={(event) => onChange({ ...draft, inquiries: Number(event.target.value) })}>
             {Array.from({ length: draft.roles.length }, (_, index) => <option key={index + 1} value={index + 1}>{index + 1}</option>)}
@@ -42,13 +42,13 @@ export function CustomCase({ draft, onChange, onReview }: {
                   {group.roles.map((entry) => <option key={entry} value={entry}>{roleName(entry)} · {AFFILIATIONS[affiliationOfRole(entry)].name}</option>)}
                 </optgroup>)}
               </select>
-              <button type="button" className="case-editor-remove" aria-label={`移除第 ${index + 1} 项角色`} disabled={draft.roles.length <= customCaseLimits.min} onClick={() => setRoles(draft.roles.filter((_, at) => at !== index))}>×</button>
+              <button type="button" data-sound="erase" className="case-editor-remove" aria-label={`移除第 ${index + 1} 项角色`} disabled={draft.roles.length <= customCaseLimits.min} onClick={() => setRoles(draft.roles.filter((_, at) => at !== index))}>×</button>
             </div>
           ))}
         </div>
         <div className="case-editor-tools">
-          <button className="btn ghost" type="button" disabled={draft.roles.length >= customCaseLimits.max} onClick={() => setRoles([...draft.roles, "bystander"])}>添加角色</button>
-          <button className="btn ghost" type="button" onClick={() => onChange({ ...defaultCustomCase(Math.floor(Math.random() * 999999999)), title: draft.title })}>随机名册</button>
+          <button className="btn ghost" type="button" data-sound="drop" disabled={draft.roles.length >= customCaseLimits.max} onClick={() => setRoles([...draft.roles, "bystander"])}>添加角色</button>
+          <button className="btn ghost" type="button" data-sound="peek" onClick={() => onChange({ ...defaultCustomCase(Math.floor(Math.random() * 999999999)), title: draft.title })}>随机名册</button>
         </div>
       </fieldset>
       {error ? <p className="case-editor-error" role="status">{error}</p> : null}

@@ -52,8 +52,11 @@ export type DeathCause = "night-kill" | "hunter" | "veteran" | "bodyguard" | "ex
 export type KillOutcome = "stopped" | "none" | "died";
 
 export type Fact =
+  | { k: "visited"; night: number; who: string; to: string }
   | { k: "visits"; night: number; who: string; tos: string[] }
   | { k: "watch"; night: number; watcher: string; house: string; visitors: string[] }
+  | { k: "sighting"; night: number; watcher: string; house: string; visitor?: string }
+  | { k: "swap"; night: number; a: string; b: string }
   | { k: "appFaction"; who: string; faction: Faction; night?: number }
   | { k: "appSus"; who: string; suspicious: boolean; night?: number }
   | { k: "role"; who: string; role: RoleId }
@@ -66,6 +69,7 @@ export type Fact =
 export interface Statement {
   night: number;
   formatRole: RoleId;
+  action?: SpeechKind["type"] | "intercept";
   text: string;
   facts: Fact[];
 }
@@ -75,7 +79,7 @@ export type SpeechKind =
   | { type: "idle" }
   | { type: "lurk" }
   | { type: "suppress" }
-  | { type: "watch"; house: string; visitors: string[] }
+  | { type: "watch"; house: string; visitor?: string }
   | { type: "protect"; target: string; outcome: KillOutcome }
   | { type: "inspect"; target: string; faction: Faction }
   | { type: "track"; target: string; tos: string[] }
@@ -88,7 +92,7 @@ export type SpeechKind =
   | { type: "confirm"; target: string; role: RoleId }
   | { type: "swap"; a: string; b: string }
   | { type: "alert"; on: boolean; kills: string[] }
-  | { type: "bounty"; target: string; faction: Faction; visited: boolean }
+  | { type: "bounty"; target: string; faction: Faction; visited: boolean; visitedId?: string }
   | { type: "journal"; target: string; tos: string[] }
   | { type: "kill"; target: string }
   | { type: "clean"; target: string; result: "wiped" | "miss" | "exposed" }
@@ -129,6 +133,7 @@ export interface TutorialStep {
 }
 
 export interface Scenario {
+  dealMode?: "random" | "seeded";
   id: string;
   mode: "tutorial" | "campaign" | "skirmish";
   title: string;
@@ -178,6 +183,7 @@ export interface PlayerState {
 
 export interface NightArchive {
   night: number;
+  singleVisit?: true;
   aliveAtStart: string[];
   killerId?: string | null;
   visits: { who: string; to: string }[];
@@ -194,6 +200,7 @@ export interface LogEntry {
   day: number;
   text: string;
   playerId?: string;
+  testimony?: Statement[];
 }
 
 export interface GameState {

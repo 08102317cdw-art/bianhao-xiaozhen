@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createGame, dismissDawn, inquire, spare, toJudgement } from "../game/game.ts";
-import { campaign, tutorial } from "../game/scenarios.ts";
+import { campaign, tutorial } from "../game/fixtures/scenarios.ts";
 import { createCustomCase, customCaseError, type CustomCaseDraft } from "../game/skirmish.ts";
 import { nightNotices, roundTimeline, seatTestimony } from "./rounds.ts";
 
@@ -62,5 +62,13 @@ describe("custom cases", () => {
     const invalid = { ...draft, roles: draft.roles.filter((role) => role !== "mafioso").concat("doctor") };
     expect(customCaseError(invalid)).toBe("至少加入一名黑手党角色。");
     expect(() => createCustomCase(invalid)).toThrow(RangeError);
+  });
+
+  it("自制案件留空开局，再用名册里的种子复现相同住户和口供", () => {
+    const game = createGame(createCustomCase({ ...draft, seed: "" }));
+    const replay = createGame(createCustomCase({ ...draft, seed: String(game.scenario.seed) }));
+    expect(replay.players).toEqual(game.players);
+    expect(replay.archives).toEqual(game.archives);
+    expect(replay.spoken).toEqual(game.spoken);
   });
 });

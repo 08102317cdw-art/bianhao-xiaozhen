@@ -26,29 +26,19 @@
 .night-scene__inner {
   display: grid;
   justify-items: center;
-  width: min(100%, 340px);
-  padding: clamp(12px, 4vh, 34px) 16px;
+  width: min(100%, 720px);
+  padding: clamp(8px, 3vh, 24px) 0;
   text-align: center;
   animation: night-sheet-enter 280ms ease-out both;
 }
 
 .night-scene__art {
-  width: min(100%, 210px);
-  margin-bottom: clamp(16px, 5vh, 31px);
-  padding: 8px 11px;
-  border: 1px solid #aa9e80;
-  border-radius: 4px 9px 7px 5px;
-  box-shadow: 4px 4px #acaa916b;
-  transform: rotate(-2deg);
+  width: min(100%, 112dvh);
+  margin-bottom: clamp(15px, 3.5vh, 28px);
+  border-block: 1px solid #918b73;
+  box-shadow: 0 10px 32px #08131869;
 }
-
-.night-scene__art .case-sketch { width: 100%; }
-.night-scene[data-stage="night"] .ink-animated { animation: night-light-fade 1200ms ease-out both; }
-.night-scene .ink-moon { animation: moon-rise 820ms ease-out both; }
-.night-scene[data-stage="attack"] .ink-animated {
-  stroke-dasharray: 1;
-  animation: night-ink-draw 440ms ease-out both;
-}
+.night-film { display: block; width: 100%; aspect-ratio: 64 / 31; background: #253d47; }
 
 .night-scene__round {
   margin: 0 0 7px;
@@ -89,23 +79,6 @@
   to { opacity: 1; transform: translateY(0); }
 }
 
-@keyframes night-light-fade {
-  0%, 22% { opacity: 1; }
-  100% { opacity: .35; }
-}
-
-@keyframes moon-rise {
-  from { transform: translateY(13px); }
-  to { transform: translateY(0); }
-}
-
-@keyframes night-ink-draw {
-  from { stroke-dashoffset: 1; }
-  to { stroke-dashoffset: 0; }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .night-scene .night-scene__inner,
-  .night-scene .ink-moon,
-  .night-scene[data-stage] .ink-animated { animation: none; }
+  .night-scene .night-scene__inner { animation: none; }
 }

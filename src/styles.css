@@ -476,6 +476,28 @@ h1, h2, h3, h4, p { margin: 0; }
 .settlement-stats dd { margin: 0; color: var(--paper-ink); font-weight: 800; font-variant-numeric: tabular-nums; }
 .settlement-remark { margin: 0 0 12px; color: #8a6430; font-weight: 800; text-align: center; }
 .settlement-primary { width: 100%; margin-bottom: 8px; }
+.settlement-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-bottom: 1px solid #bca683; padding-bottom: 9px; margin-bottom: 12px; }
+.settlement-heading h2 { margin: 0; }
+.verdict-seal { flex: none; width: 49px; height: 49px; transform: rotate(-11deg); color: #8a4d3c; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.settlement-heading[data-won=true] .verdict-seal { color: #34625b; }
+.verdict-seal .seal-inner { stroke-width: 1; stroke-dasharray: 2 1.7; }
+.verdict-seal path { stroke-width: 3; }
+@media (prefers-reduced-motion: no-preference) {
+  .reveal-sheet, .settlement { animation: dossier-land .35s cubic-bezier(.22,.76,.28,1) both; }
+  .reveal-sheet .rcard { animation: reveal-tilt .52s cubic-bezier(.2,.78,.22,1) both; }
+  .reveal-sheet .xmark { animation: verdict-ink .26s .26s both; }
+  .reveal-sheet .xmark::after { animation: verdict-ink .23s .42s both; }
+  .verdict-seal { animation: verdict-impact .44s .18s both; }
+  .phase-seal svg { animation: reveal-tilt .28s ease-out both; }
+  .phase-pips i[data-used=true] { animation: verdict-ink .18s ease-out both; }
+  .seat.on[aria-expanded=true] .rcard { animation: seat-pickup .24s ease-out both; }
+  .settlement-stats { animation: dossier-land .35s .12s ease-out both; }
+}
+@keyframes dossier-land { from { opacity: .15; transform: translateY(12px) rotate(-1deg); } }
+@keyframes reveal-tilt { from { opacity: .3; transform: perspective(460px) rotateY(-62deg) translateY(5px); } }
+@keyframes verdict-ink { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+@keyframes verdict-impact { 0% { opacity: 0; transform: rotate(-18deg) scale(1.55); } 54% { opacity: .95; transform: rotate(-11deg) scale(.92); } 78% { transform: rotate(-11deg) scale(1.035); } }
+@keyframes seat-pickup { 55% { transform: translateY(-2px) rotate(-1.6deg); } }
 .settlement .sheet-actions { margin-top: 0; }
 .settlement .end-grid { margin-bottom: 12px; }
 .ghost-card {
