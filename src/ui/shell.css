@@ -329,6 +329,12 @@
 .rule-list li::marker { color: #805327; }
 
 .audio-settings { display: grid; gap: 10px; }
+.cast-audition { border: 1px solid #bdae91; border-radius: 7px; margin: 2px 0 0; padding: 8px 12px 12px; }
+.cast-audition legend { padding-inline: 4px; font-weight: 700; }
+.cast-audition p, .cast-subtitle { color: #67543c; font-size: .9rem; margin-bottom: 8px; }
+.cast-audition div { display: flex; gap: 6px; flex-wrap: wrap; }
+.cast-audition button { padding: 5px 10px; border: 1px solid #ab987c; border-radius: 5px; color: #473e30; background: #efe2c8; }
+.cast-audition button[aria-pressed=true] { color: #fff5dc; background: #435a54; }
 .volume-control {
   padding: 10px 13px 0;
   border: 1px solid #bdae91;

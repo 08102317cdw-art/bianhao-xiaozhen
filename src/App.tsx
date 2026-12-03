@@ -184,7 +184,7 @@ export default function App() {
             <button className="btn go" type="submit" form="custom-case-form" disabled={!!customCaseError(save.customCase)}>查看简报</button>
           </>}
         >
-          <CustomCase draft={save.customCase} onChange={changeCustomCase} onReview={(scenario) => setRoute({ name: "briefing", scenario })} />
+          <CustomCase audio={audio} draft={save.customCase} onChange={changeCustomCase} onReview={(scenario) => setRoute({ name: "briefing", scenario })} />
         </ShellSheet>
       ) : null}
       {route.name === "briefing" ? (
@@ -234,7 +234,7 @@ export default function App() {
           onDismiss={() => setUtility(null)}
           actions={<button className="btn go" type="button" onClick={() => setUtility(null)}>完成</button>}
         >
-          {utility === "audio" ? <AudioSettings volumes={volumes} onChange={changeVolumes} /> : <UpdateNotices />}
+          {utility === "audio" ? <AudioSettings audio={audio} volumes={volumes} onChange={changeVolumes} /> : <UpdateNotices />}
         </ShellSheet>
       ) : null}
     </div>

@@ -1,13 +1,14 @@
 import { ROLES } from "../src/game/roles.ts";
 import { intentPhrase, speak } from "../src/game/speech.ts";
-import { directedTestimony, speechText, voiceForRole, voicePhrases } from "../src/game/testimony-voice.ts";
+import { directedTestimony, speechText, legacyVoiceForRole, voicePhrases } from "../src/game/testimony-voice.ts";
+import { pathToFileURL } from "node:url";
 
 const catalog = { watcher: new Set(), inspector: new Set(), doctor: new Set() };
 const nameOf = (id) => `${id}号`;
 const spell = (formatRole, kind) => speak({ night: 1, actorId: "4", formatRole, kind }, nameOf).text;
 const factionKinds = ["town", "neutral", "evil"];
 const target = "5";
-const visiting = [
+export const visiting = [
   ["watcher", [{ type: "watch", house: target }, { type: "watch", house: target, visitor: "3" }]],
   ["tracker", [[], ["3"]].map((tos) => ({ type: "track", target, tos }))],
   ["journalist", [[], ["3"]].map((tos) => ({ type: "journal", target, tos }))],
@@ -43,7 +44,7 @@ for (const pool of Object.values(catalog)) {
 }
 
 for (const [role, kinds] of visiting) {
-  const pool = catalog[voiceForRole(role)];
+  const pool = catalog[legacyVoiceForRole(role)];
   for (const kind of kinds) {
     const quote = spell(role, kind);
     for (const line of [quote, directedTestimony(quote)]) voicePhrases(line).forEach(({ text }) => pool.add(text));
@@ -74,4 +75,5 @@ for (let seat = 1; seat <= 16; seat++) {
   for (const lead of ["我查了#号", "我查访了#号"]) catalog.inspector.add(speechText(lead.replace("#", seat)));
 }
 
-console.log(JSON.stringify(Object.fromEntries(Object.entries(catalog).map(([voice, pool]) => [voice, [...pool]]))));
+export const legacyCatalog = Object.fromEntries(Object.entries(catalog).map(([voice, pool]) => [voice, [...pool]]));
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) console.log(JSON.stringify(legacyCatalog));

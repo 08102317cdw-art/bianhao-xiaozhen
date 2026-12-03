@@ -1,4 +1,9 @@
+import { useEffect, useRef } from "react";
 import { AFFILIATIONS, affiliationOfRole, factionLabel, factionOfRole, roleName, ROLE_ORDER } from "../game/roles.ts";
+import type { TownAudio } from "../audio.ts";
+import { roleLines } from "../game/voice-scenes.ts";
+import { voiceForRole } from "../game/testimony-voice.ts";
+import { playSceneLine } from "./testimony-audio.ts";
 import { createCustomCase, customCaseError, customCaseLimits, defaultCustomCase, type CustomCaseDraft } from "../game/skirmish.ts";
 import type { Faction, RoleId, Scenario } from "../game/types.ts";
 
@@ -8,12 +13,19 @@ const availableRoles = factions.map((faction) => ({
   roles: ROLE_ORDER.filter((role) => factionOfRole(role) === faction),
 }));
 
-export function CustomCase({ draft, onChange, onReview }: {
+export function CustomCase({ audio, draft, onChange, onReview }: {
+  audio: TownAudio;
   draft: CustomCaseDraft;
   onChange: (draft: CustomCaseDraft) => void;
   onReview: (scenario: Scenario) => void;
 }) {
   const error = customCaseError(draft);
+  const stop = useRef<(() => void) | undefined>(undefined);
+  useEffect(() => () => stop.current?.(), []);
+  function castRole(index: number, role: RoleId) {
+    setRoles(draft.roles.map((entry, at) => at === index ? role : entry));
+    stop.current = playSceneLine(audio,voiceForRole(role),roleLines[role][0]);
+  }
   function setRoles(roles: RoleId[]) {
     onChange({ ...draft, roles, inquiries: Math.min(draft.inquiries, roles.length) });
   }
@@ -37,7 +49,7 @@ export function CustomCase({ draft, onChange, onReview }: {
         <div className="case-editor-roster">
           {draft.roles.map((role, index) => (
             <div className="case-editor-row" key={index}>
-              <select aria-label={`名册第 ${index + 1} 项角色`} value={role} onChange={(event) => setRoles(draft.roles.map((entry, at) => at === index ? event.target.value as RoleId : entry))}>
+              <select aria-label={`名册第 ${index + 1} 项角色`} value={role} onChange={(event) => castRole(index,event.target.value as RoleId)}>
                 {availableRoles.map((group) => <optgroup label={factionLabel(group.faction)} key={group.faction}>
                   {group.roles.map((entry) => <option key={entry} value={entry}>{roleName(entry)} · {AFFILIATIONS[affiliationOfRole(entry)].name}</option>)}
                 </optgroup>)}

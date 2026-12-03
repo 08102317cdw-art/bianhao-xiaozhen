@@ -1,5 +1,6 @@
 import { roleName } from "./roles.ts";
 import type { RoleId } from "./types.ts";
+import type { DeliveryVoice } from "./voice-scenes.ts";
 
 const casting = {
   watcher: "watcher", tracker: "watcher", pathfinder: "watcher", journalist: "watcher",
@@ -10,13 +11,52 @@ const casting = {
   janitor: "inspector", consigliere: "inspector", consort: "inspector", disguiser: "inspector",
 } as const satisfies Record<RoleId, string>;
 
-export type TestimonyVoice = typeof casting[RoleId];
-export const voiceForRole = (role: RoleId): TestimonyVoice => casting[role];
+export const legacyVoiceForRole = (role: RoleId) => casting[role];
+export type { DeliveryVoice as TestimonyVoice } from "./voice-scenes.ts";
+export function voiceForRole(role: RoleId): DeliveryVoice {
+  if (role === "journalist" || role === "disguiser") return "reporter";
+  if (["bodyguard","hunter","veteran","godfather","consort"].includes(role)) return "guard";
+  if (["bystander","swapper","scapegoat","janitor"].includes(role)) return "neighbor";
+  return casting[role];
+}
 
-const publicVoices = new Map(Object.entries(casting).map(([role, voice]) => [roleName(role as RoleId), voice]));
+const publicVoices = new Map(Object.keys(casting).map(role => [roleName(role as RoleId), voiceForRole(role as RoleId)]));
 
-export function testimonyVoice(heading: string): TestimonyVoice {
+export function testimonyVoice(heading: string): DeliveryVoice {
   return publicVoices.get(heading.match(/自称([^。\r\n]+)。/)?.[1] ?? "") ?? "watcher";
+}
+
+const stayHome: Record<DeliveryVoice, string> = {
+  reporter: "我呀？在家呢，谁家也没去。",
+  watcher: "我在家。整晚都没出去。",
+  doctor: "那晚我在家，谁也没去看。",
+  inspector: "我没出门。整晚都在家里。",
+  guard: "在家。一步也没出去。",
+  neighbor: "我没出门呀，就在自己家。",
+};
+
+export function spokenDelivery(text: string, voice: DeliveryVoice) {
+  return speechText(text)
+    .replace("我整晚没出门，没有访问任何人。", stayHome[voice])
+    .replace(/认得。来的是(.+?号)，我看得很清楚。/, "$1来过，我认得。")
+    .replace("除我之外，无人上门。", "我守着呢，没见别人过来。")
+    .replace("我照看的这个人没有遭到夜袭。", "我照看的人，那晚没遇袭。")
+    .replace("有人要伤他……我帮他挡住了。", "有人要伤他……还好，我挡住了。")
+    .replace("但夜袭还是落在这个人身上。", "可那个人，还是遇袭了。")
+    .replace("我打听到的当晚去向是：整夜未出门。", "我打听过了。那个人整晚都没出门。")
+    .replace("我打听到的当晚去向是：去了", "我打听过了。那个人去了")
+    .replace("我看到的去向是：整夜未出门。", "我盯着呢，那个人没出过门。")
+    .replace("我看到的去向是：去了", "我看见那个人去了")
+    .replace(/结果显示，这个人是(善良|邪恶|中立)阵营。/, "我查到的结果是，$1。");
+}
+
+// 只在语意完整处换气，号码和紧跟它的动作留在同一遍录音里。
+export function deliveryBeats(text: string) {
+  return text.replace(/(第[零一二三四五六七八九十百\d]+晚)[，\s]*/g, "$1，|")
+    .replace(/([。！？]|……)/g, "$1|")
+    .replace(/(办理换门，)/g, "$1|")
+    .replace(/(摸清[^：]+)：/g, "$1，|")
+    .split("|").map(part => part.trim()).filter(Boolean);
 }
 
 const digits = "零一二三四五六七八九";

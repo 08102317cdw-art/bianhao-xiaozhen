@@ -35,10 +35,10 @@ export function NightTransition({ stage, night, snow, onSkip }: {
       <div className="night-scene__inner">
         <div className="night-scene__art"><NightStreet snow={snow} attack={attack}/></div>
         <p className="night-scene__round">第 {night} 夜</p>
-        <h2 id={titleId}>{attack ? "夜袭" : "入夜"}</h2>
+        <h2 id={titleId}>{attack ? "夜半惊声" : "入夜"}</h2>
         <p id={descriptionId} className="night-scene__description">
           {attack
-            ? "天亮后公布遇害身份。"
+            ? "远处传来一声惊叫。天亮后公布现场通报。"
             : snow ? "风雪盖过了山庄里的脚步声。" : "街灯下，一扇门轻轻开了。"}
         </p>
         <button className="night-scene__skip" type="button" data-sound="skip" onClick={onSkip} autoFocus>跳过</button>

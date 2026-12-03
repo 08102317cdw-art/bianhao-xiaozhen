@@ -1,5 +1,7 @@
-import { useId } from "react";
-import type { AudioVolumes } from "../audio.ts";
+import { useEffect, useId, useRef, useState } from "react";
+import type { AudioVolumes, TownAudio } from "../audio.ts";
+import { deliveryVoices, sameClue, type DeliveryVoice } from "../game/voice-scenes.ts";
+import { playSceneLine, prepareSceneVoices } from "./testimony-audio.ts";
 
 export function AudioButton({ audible, onOpen }: { audible: boolean; onOpen: () => void }) {
   return (
@@ -20,11 +22,30 @@ export function AudioButton({ audible, onOpen }: { audible: boolean; onOpen: () 
   );
 }
 
-export function AudioSettings({ volumes, onChange }: { volumes: AudioVolumes; onChange: (volumes: AudioVolumes) => void }) {
+const castNames = { watcher:"观察者", inspector:"线人", doctor:"护士", reporter:"记者", guard:"保镖", neighbor:"街坊" };
+
+export function AudioSettings({ audio, volumes, onChange }: { audio: TownAudio; volumes: AudioVolumes; onChange: (volumes: AudioVolumes) => void }) {
+  const [playing, setPlaying] = useState<DeliveryVoice | null>(null);
+  const stop = useRef<(() => void) | undefined>(undefined);
+  useEffect(() => {
+    prepareSceneVoices(audio);
+    return () => stop.current?.();
+  }, [audio]);
+  function listen(voice: DeliveryVoice) {
+    stop.current?.();
+    if (playing === voice) { setPlaying(null); return; }
+    setPlaying(voice);
+    stop.current = playSceneLine(audio,voice,sameClue,() => setPlaying(null));
+  }
   return (
     <div className="audio-settings">
       <VolumeSlider label="背景音乐" value={volumes.music} onChange={(music) => onChange({ ...volumes, music })} />
       <VolumeSlider label="音效与配音" value={volumes.effects} onChange={(effects) => onChange({ ...volumes, effects })} />
+      <fieldset className="cast-audition"><legend>同一句口供，听听不同的人</legend>
+        <p>“{sameClue}”</p><div>{deliveryVoices.map(voice => <button key={voice} type="button" data-sound="manual"
+          disabled={!volumes.effects} aria-pressed={playing===voice} onClick={() => listen(voice)}>
+          {playing===voice ? "■" : "▷"} {castNames[voice]}</button>)}</div>
+      </fieldset>
     </div>
   );
 }

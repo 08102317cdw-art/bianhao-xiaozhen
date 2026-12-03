@@ -18,13 +18,16 @@ import { CardDeal, DawnNotice, dealDuration } from "./MatchOpening.tsx";
 import { nightNotices, roundTimeline, seatTestimony } from "./rounds.ts";
 import { StreetDialog } from "./StreetScene.tsx";
 import { dawnFrames, inquiryFrames, type StreetFrame } from "./street-replay.ts";
+import { roleLines, verdictLines } from "../game/voice-scenes.ts";
+import { voiceForRole } from "../game/testimony-voice.ts";
+import { playSceneLine, prepareSceneVoices } from "./testimony-audio.ts";
 
 type DragState = { id: string; pointer: number; x: number; y: number; start: number; moved: boolean; over: boolean };
 type Cutscene = "deal" | "night" | "attack";
 
 const phaseNames = { inquiry: "问询", execution: "处刑", dawn: "黎明", reveal: "公示", ended: "结案" };
 const markLabels: Record<Mark, string> = { trusted: "可信", suspect: "可疑", none: "清除标记" };
-const sceneNames = { deal: "洗牌", night: "入夜", attack: "夜袭" };
+const sceneNames = { deal: "洗牌", night: "入夜", attack: "夜半惊声" };
 const logNames = { dawn: "黎明", inquiry: "口供", execution: "公示", spare: "跳过处刑", note: "备忘" };
 const symbolPaths = {
   map: "M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3ZM9 3v15m6-12v15",
@@ -89,7 +92,7 @@ export function Play({
   const pending = isDawn ? tonight.slice(announced) : [];
   const unpublished = new Set(pending.slice(cutscene ? 0 : 1).map((notice) => notice.personId));
   const focusPlayer = cutscene || unpublished.has(focus) ? undefined : game.players.find((player) => player.id === focus) ?? game.players[0];
-  const attack = game.deaths.some((entry) => entry.night === night && (entry.cause === "night-kill" || entry.cause === "bodyguard"));
+  const attack = game.deaths.some(entry => entry.night === night);
   const selected = focusPlayer ? shownIdentity(focusPlayer, review) : null;
   const levelRecord = useMemo(() => {
     if (game.modal !== "end" || game.status === "playing" || game.guidance) return null;
@@ -373,6 +376,17 @@ export function Play({
   const executedPlayer = game.players.find((person) => person.id === execution?.playerId);
   const executedFace = executedPlayer ? shownIdentity(executedPlayer) : null;
   const cleanWin = game.status === "won" && isCleanWin(game.deaths, game.players);
+  const publicRole = game.modal === "reveal" && executedFace?.role !== "unknown" ? executedFace?.role : undefined;
+  const verdict = !review && game.modal === "end" ? verdictLines[game.status === "won" ? cleanWin ? "clean" : "won" : "lost"] : "";
+  const sceneLine = cutscene ? (cutscene === "attack" ? "啊！" : "") : publicRole ? roleLines[publicRole][1] : verdict;
+  const castVoice = publicRole && !cutscene ? voiceForRole(publicRole) : "town";
+  useEffect(() => {
+    if (cutscene === "night") prepareSceneVoices(audio);
+    if (!sceneLine) return;
+    let stop: (() => void) | undefined;
+    const cue = window.setTimeout(() => { stop = playSceneLine(audio,castVoice,sceneLine); }, cutscene === "attack" ? 65 : 180);
+    return () => { window.clearTimeout(cue); stop?.(); };
+  }, [audio,cutscene,sceneLine,castVoice,night,executedPlayer?.id]);
 
   return (
     <div ref={board} className="match" data-phase={game.phase} data-dealing={cutscene === "deal"}
@@ -565,6 +579,7 @@ export function Play({
           <div className="sheet-card match-sheet reveal-sheet" role="dialog" aria-modal="true" aria-labelledby="reveal-title">
             <h2 id="reveal-title">身份公示</h2>
             <RoleCard faction={executedFace.faction} role={executedFace.role} seat={executedPlayer.seat} dead cross="x" big label={executedFace.label} />
+            {publicRole && <p className="cast-subtitle">{executedFace.label}　“{roleLines[publicRole][1]}”</p>}
             {game.revealText.split("\n").filter((line) => line.trim() && !/口供|遗言/.test(line)).map((line, index) => <p className="bubble" key={index}>{line}</p>)}
             <button className="btn go" type="button" data-sound="manual" autoFocus onClick={() => applyNight(acknowledgeReveal(game))}>
               {game.pendingNight ? "进入黑夜" : "查看结局"}

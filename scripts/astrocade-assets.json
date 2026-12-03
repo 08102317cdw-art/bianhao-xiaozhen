@@ -1,4 +1,32 @@
 {
+  "town_cast_town": {
+    "type": "audio",
+    "url": "https://d16qq0o35va7kz.cloudfront.net/images/68a1c330-8001-7014-5930-35880d5da0e6/1796276719916_01M8X6Z49CRFD3R02TCSFEP05K.mp3"
+  },
+  "town_cast_watcher": {
+    "type": "audio",
+    "url": "https://d16qq0o35va7kz.cloudfront.net/images/68a1c330-8001-7014-5930-35880d5da0e6/1796276280269_01M8X6HPYDYK83SMX3GA08FCAC.mp3"
+  },
+  "town_cast_doctor": {
+    "type": "audio",
+    "url": "https://d16qq0o35va7kz.cloudfront.net/images/68a1c330-8001-7014-5930-35880d5da0e6/1796276272853_01M8X6HFPN3WVZ0EGZGYN9TPRZ.mp3"
+  },
+  "town_cast_inspector": {
+    "type": "audio",
+    "url": "https://d16qq0o35va7kz.cloudfront.net/images/68a1c330-8001-7014-5930-35880d5da0e6/1796276286213_01M8X6HWR5EKQP45AKZHKVZ253.mp3"
+  },
+  "town_cast_guard": {
+    "type": "audio",
+    "url": "https://d16qq0o35va7kz.cloudfront.net/images/68a1c330-8001-7014-5930-35880d5da0e6/1796276284142_01M8X6HTQE1GN37RTMQGJED0C2.mp3"
+  },
+  "town_cast_reporter": {
+    "type": "audio",
+    "url": "https://d16qq0o35va7kz.cloudfront.net/images/68a1c330-8001-7014-5930-35880d5da0e6/1796276278573_01M8X6HN9D14QE3X049SS2D46C.mp3"
+  },
+  "town_cast_neighbor": {
+    "type": "audio",
+    "url": "https://d16qq0o35va7kz.cloudfront.net/images/68a1c330-8001-7014-5930-35880d5da0e6/1796276288632_01M8X6HZ3RGY2GKN7B70NWAYPC.mp3"
+  },
   "town_testimony_doctor": {
     "type": "audio",
     "url": "https://d16qq0o35va7kz.cloudfront.net/images/68a1c330-8001-7014-5930-35880d5da0e6/1796180647440_01M8TBB7GGMZVF61XSXP9J51VH.mp3"

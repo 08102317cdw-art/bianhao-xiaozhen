@@ -104,6 +104,7 @@ export class TownAudio {
   #music: GainNode | null = null;
   #effects: GainNode | null = null;
   #buffers = new Map<string, Promise<AudioBuffer>>();
+  #recentVoiceBanks = new Set<string>();
   #fallbackScores = new Map<OriginalSoundScene, Promise<AudioBuffer>>();
   #interactions = new Map<InteractionCue, AudioBuffer>();
   #interactionTimes = new Map<InteractionCue, number>();
@@ -230,6 +231,22 @@ export class TownAudio {
     };
   }
 
+  preloadVoice(url: string) {
+    if (url && this.#volumes.effects && this.#context) void this.#voiceBuffer(url, this.#context).catch(() => {});
+  }
+
+  #voiceBuffer(url: string, context: AudioContext) {
+    this.#recentVoiceBanks.delete(url);
+    this.#recentVoiceBanks.add(url);
+    // 一轮通常只用问询员和一位证人。及时释放旧录音解码后的长音轨。
+    if (this.#recentVoiceBanks.size > 3) {
+      const oldest = this.#recentVoiceBanks.values().next().value!;
+      this.#recentVoiceBanks.delete(oldest);
+      this.#buffers.delete(oldest);
+    }
+    return this.#buffer(url, context);
+  }
+
   playVoice(clips: readonly VoiceClip[], text: string, onEnd: () => void) {
     this.#finishVoice?.();
     if (!this.#volumes.effects || document.hidden) {
@@ -246,7 +263,10 @@ export class TownAudio {
       if (stopped) return;
       stopped = true;
       window.clearTimeout(timer);
-      if (this.#finishVoice === finish) this.#finishVoice = undefined;
+      if (this.#finishVoice === finish) {
+        this.#finishVoice = undefined;
+        if (this.#music && this.#context) ramp(this.#music, this.#musicVolume(), this.#context.currentTime, .35);
+      }
       for (const source of sources) {
         source.onended = null;
         source.stop();
@@ -264,6 +284,7 @@ export class TownAudio {
       onEnd();
     };
     this.#finishVoice = finish;
+    if (this.#music && this.#context) ramp(this.#music, this.#musicVolume(), this.#context.currentTime, .1);
     const fallback = () => {
       if (stopped || fallbackStarted) return;
       fallbackStarted = true;
@@ -284,10 +305,10 @@ export class TownAudio {
       fallback();
       return stop;
     }
-    timer = window.setTimeout(fallback, 2500);
+    timer = window.setTimeout(fallback, 6500);
     void Promise.all([
       context.state === "running" ? Promise.resolve() : context.resume(),
-      Promise.all(clips.map((clip) => this.#buffer(clip.url, context))),
+      Promise.all(clips.map((clip) => this.#voiceBuffer(clip.url, context))),
     ]).then(([, buffers]) => {
       if (stopped || fallbackStarted || context !== this.#context) return;
       window.clearTimeout(timer);
@@ -348,6 +369,7 @@ export class TownAudio {
     this.#loadingScene = null;
     this.#loadedEffects = false;
     this.#buffers.clear();
+    this.#recentVoiceBanks.clear();
     this.#fallbackScores.clear();
     this.#finishedWin = false;
     this.#interactions.clear();
@@ -377,7 +399,7 @@ export class TownAudio {
   }
 
   #musicVolume() {
-    return (this.#ducked ? quietMusicLevel : musicLevel) * this.#volumes.music / 100;
+    return (this.#ducked || this.#finishVoice ? quietMusicLevel : musicLevel) * this.#volumes.music / 100;
   }
 
   #buffer(url: string, context: AudioContext) {

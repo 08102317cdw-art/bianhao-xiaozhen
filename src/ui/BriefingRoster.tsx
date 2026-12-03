@@ -3,6 +3,9 @@ import { AFFILIATIONS, affiliationOfRole, factionLabel, factionOfRole, roleDef, 
 import type { Faction, RoleId, ScenarioPlayer } from "../game/types.ts";
 import { RoleCard } from "./glyphs.tsx";
 import type { TownAudio } from "../audio.ts";
+import { roleLines } from "../game/voice-scenes.ts";
+import { voiceForRole } from "../game/testimony-voice.ts";
+import { playSceneLine, prepareSceneVoices } from "./testimony-audio.ts";
 
 const factions: Faction[] = ["town", "neutral", "evil"];
 const holdMs = 420;
@@ -95,6 +98,12 @@ export function BriefingRoster({ players, onOpenRole, audio }: {
   const previousTap = useRef<{ role: RoleId; time: number } | null>(null);
   const roster = useRef<HTMLDivElement>(null);
   const bubble = useRef<HTMLDivElement>(null);
+  const stopLine = useRef<(() => void) | undefined>(undefined);
+  const [heardRole, setHeardRole] = useState<RoleId | null>(null);
+  useEffect(() => {
+    prepareSceneVoices(audio);
+    return () => stopLine.current?.();
+  }, [audio]);
   const counts = new Map<RoleId, number>();
   for (const player of players) counts.set(player.role, (counts.get(player.role) ?? 0) + 1);
 
@@ -135,7 +144,12 @@ export function BriefingRoster({ players, onOpenRole, audio }: {
 
   function onTap(role: RoleId, event: MouseEvent<HTMLButtonElement>) {
     const last = previousTap.current;
-    if (event.detail === 0 || (last?.role === role && (event.detail === 2 || event.timeStamp - last.time <= doubleTapMs))) {
+    const secondTap = last?.role === role && (event.detail === 2 || event.timeStamp - last.time <= doubleTapMs);
+    if (!secondTap) {
+      setHeardRole(role);
+      stopLine.current = playSceneLine(audio, voiceForRole(role), roleLines[role][0]);
+    }
+    if (event.detail === 0 || secondTap) {
       audio.interact("open");
       previousTap.current = null;
       setNote(null);
@@ -150,7 +164,8 @@ export function BriefingRoster({ players, onOpenRole, audio }: {
   return (
     <div className="briefing-roster" ref={roster}>
       <div className="briefing-roster-heading"><h3>本局名册</h3><span>{players.length} 人</span></div>
-      <p id="briefing-gestures" className="briefing-gestures">长按看技能 · 双击打开图鉴</p>
+      <p id="briefing-gestures" className="briefing-gestures">点卡听独白 · 长按看技能 · 双击打开图鉴</p>
+      {heardRole && <p className="cast-subtitle" aria-live="polite">{roleDef(heardRole).name}　“{roleLines[heardRole][0]}”</p>}
       {factions.map((faction) => {
         const group = ROLE_ORDER.filter((entry) => counts.has(entry) && factionOfRole(entry) === faction)
           .map((entry) => [entry, counts.get(entry)!] as const);
