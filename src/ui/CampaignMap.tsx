@@ -1,4 +1,6 @@
 import type { CSSProperties } from "react";
+import { createSkirmish } from "../game/skirmish.ts";
+import { freshSeed } from "../game/deal.ts";
 import { campaign, chapters, tutorial, type CampaignChapter } from "../game/scenarios.ts";
 import { clearedForProgress, type SaveData } from "../game/storage.ts";
 import type { GameState, Scenario } from "../game/types.ts";
@@ -133,10 +135,14 @@ export function CampaignMap({ save, continueMatch, chapter, onChapter, onContinu
       <h1 id="campaign-heading" tabIndex={-1}>案件索引</h1>
       {continueMatch ? <button className="btn go campaign-resume" type="button" onClick={onContinue}>继续本局 <MapIcon name="open" /></button> : null}
     </header>
+    <button className="campaign-shortcut full-table" type="button" data-sound="open" onClick={() => onOpen(createSkirmish(freshSeed()))}>
+      <CaseSketch motif="free" /><span><strong>十六人夜局</strong><small>随机名册 · 同职可重叠</small></span><MapIcon name="open" />
+    </button>
     <ol className="chapter-index-list" aria-label="主线章节">
       {chapters.map((item) => <li key={item.id}><ChapterCover chapter={item} completed={completed} onOpen={() => onChapter(item.id)} /></li>)}
     </ol>
     <div className="campaign-shortcuts">
+
       <button className="campaign-shortcut" type="button" data-sound="open" onClick={() => onOpen(tutorial)}>
         <CaseSketch motif={0} /><span><strong>教学</strong><small>{save.tutorialDone ? "已通关" : tutorialCleared ? "指引通关" : "熟悉问询和处刑"}</small></span>
         <MapIcon name={tutorialCleared ? "check" : "open"} />

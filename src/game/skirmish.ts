@@ -4,9 +4,9 @@ import type { RoleId, Scenario, ScenarioPlayer } from "./types.ts";
 
 import { freshSeed, mulberry32, NAMES, shuffle } from "./deal.ts";
 
-const TOWN: RoleId[] = ["watcher", "doctor", "inspector", "tracker", "sheriff", "medium", "bodyguard", "confirmer", "swapper", "journalist", "bystander", "registrar", "pathfinder"];
-const NEUTRAL: RoleId[] = ["hunter", "veteran", "bounty", "scrambler", "scapegoat"];
-const EXTRA_EVIL: RoleId[] = ["mafioso", "janitor", "consigliere", "consort", "disguiser"];
+const TOWN: RoleId[] = ["watcher", "doctor", "inspector", "tracker", "sheriff", "medium", "bodyguard", "confirmer", "swapper", "journalist", "bystander", "registrar", "pathfinder", "bellkeeper"];
+const NEUTRAL: RoleId[] = ["hunter", "veteran", "bounty", "scrambler", "scapegoat", "roundsman"];
+const EXTRA_EVIL: RoleId[] = ["mafioso", "janitor", "consigliere", "consort", "disguiser", "lookout"];
 
 export interface CustomCaseDraft {
   title: string;
@@ -61,19 +61,13 @@ export function createSkirmish(seed: number): Scenario {
 
 function buildSkirmish(seed: number): Scenario {
   const rng = mulberry32(seed);
-  const size = 5 + Math.floor(rng() * 3);
-  const evilCount = size >= 7 ? 2 : 1;
-  const neutralCount = size >= 6 ? 1 : 0;
-  const roles: RoleId[] = ["mafioso"];
-  while (roles.length < evilCount) roles.push(draw(rng, EXTRA_EVIL, roles));
-  if (neutralCount) roles.push(pick(rng, NEUTRAL));
-  roles.push("watcher");
-  roles.push(rng() < 0.5 ? "inspector" : "tracker");
-  while (roles.length < size) {
-    const pool = rng() < 0.75 ? TOWN : NEUTRAL;
-    roles.push(pick(rng, pool));
-  }
-  return buildCase({ id: `skirmish-${seed}`, seed, title: "自制案件", roles, inquiries: 2 + Math.floor(size / 3) }, rng);
+  const evil = pick(rng, EXTRA_EVIL);
+  const neutral = pick(rng, NEUTRAL);
+  const town = pick(rng, ["watcher", "bellkeeper", "tracker", "doctor"] as const);
+  const roles: RoleId[] = [evil, evil, "mafioso", pick(rng, EXTRA_EVIL), neutral,
+    rng() < .5 ? neutral : "roundsman", town, town, "watcher", "doctor", "tracker"];
+  while (roles.length < customCaseLimits.max) roles.push(pick(rng, TOWN));
+  return buildCase({ id: `skirmish-${seed}`, seed, title: "十六人夜局", roles, inquiries: 7 }, rng);
 }
 
 function buildCase({ id, seed, title, roles, inquiries }: {
@@ -107,10 +101,7 @@ function buildCase({ id, seed, title, roles, inquiries }: {
   };
 }
 
-function draw(rng: () => number, pool: RoleId[], used: RoleId[]): RoleId {
-  const open = pool.filter((r) => !used.includes(r));
-  return pick(rng, open.length ? open : pool);
-}
+
 
 function pick<T>(rng: () => number, list: readonly T[]): T {
   return list[Math.floor(rng() * list.length)] ?? list[0]!;

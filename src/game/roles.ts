@@ -11,6 +11,12 @@ export interface RoleDef {
 }
 
 export const ROLES: Record<RoleId, RoleDef> = {
+  bellkeeper: { id: "bellkeeper", name: "铃匠", faction: "town", timing: "夜间",
+    blurb: "守一户，记下除自己以外的访客人数。听得出几个人，认不出是谁。", testimony: "第1夜，我守在[4号]门外。另外来了2人。", fake: "和另一名铃匠同守一户，两人听到的人数应当相等。" },
+  roundsman: { id: "roundsman", name: "巡更人", faction: "neutral", timing: "奇偶夜轮班",
+    blurb: "奇数夜守一户，最多认出一位访客。偶数夜跟踪一人，记下对方的去向。", testimony: "第2夜，我跟踪[5号]。我看到的去向是：整夜未出门。", fake: "核对夜次：奇数夜报来客，偶数夜报去向。" },
+  lookout: { id: "lookout", name: "接应人", faction: "evil", timing: "夜袭时",
+    blurb: "前往黑手党约定的袭击地点接应，留下真实足迹。袭击者被拦截，接应人仍会赴约。接任夜袭职责时亲自行动。", testimony: "我自称观察者。第1夜，我守在[4号]门外，没见别人来。", fake: "案发地点可能同时出现袭击者和接应人。认出一个来客不能确定谁动的手。" },
   hunter: {
     id: "hunter", name: "孤胆猎人", faction: "neutral", timing: "每个偶数夜",
     blurb: "每个偶数夜在家警戒，射击当晚所有来访者。", testimony: "第2夜，我在家警戒。", fake: "枪声和来访者的死因可以核对。",
@@ -215,6 +221,7 @@ export const ROLES: Record<RoleId, RoleDef> = {
 };
 
 export const ROLE_ORDER: RoleId[] = [
+  "bellkeeper", "roundsman", "lookout",
   "watcher",
   "doctor",
   "inspector",

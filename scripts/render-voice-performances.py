@@ -14,7 +14,7 @@ import soundfile as sf
 parser = argparse.ArgumentParser()
 for option in ("prime", "kokoro", "omni", "cache"):
     parser.add_argument("--" + option, type=Path, required=True)
-parser.add_argument("--stage", choices=("lines", "acting", "pack", "preview"), required=True)
+parser.add_argument("--stage", choices=("lines", "acting", "pack", "extend", "preview"), required=True)
 args = parser.parse_args()
 args.cache.mkdir(parents=True, exist_ok=True)
 catalog = json.loads(subprocess.check_output(["node", "scripts/voice-performance-catalog.mjs"], encoding="utf-8"))
@@ -164,6 +164,23 @@ def pack():
     (out/"cast.json").write_text(json.dumps(index,ensure_ascii=False,separators=(",",":"))+"\n", encoding="utf-8")
 
 
+def extend():
+    # 旧音轨的时间点保持固定。把尚未收录的台词单独打包，供两个平台增量更新。
+    dest = out / "cast.json"
+    index = json.loads(dest.read_text(encoding="utf-8"))
+    takes = {}
+    for voice, texts in catalog.items():
+        for line in texts:
+            old = index[voice].get(line)
+            if old and old[2:] != [2]:
+                continue
+            samples = sf.read(file_for(voice, line), dtype="float32")[0]
+            takes[voice, line] = samples
+    for (voice, line), interval in prime.write_bank(out, "cast-extra", takes).items():
+        index[voice][line] = [*interval, 2]
+    dest.write_text(json.dumps(index, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+
+
 def preview():
     index = json.loads((out/"cast.json").read_text(encoding="utf-8"))
     preview_dir = Path("dist/voice-cast")
@@ -189,4 +206,4 @@ def preview():
     ])
 
 
-{"lines":lines,"acting":acting,"pack":pack,"preview":preview}[args.stage]()
+{"lines":lines,"acting":acting,"pack":pack,"extend":extend,"preview":preview}[args.stage]()

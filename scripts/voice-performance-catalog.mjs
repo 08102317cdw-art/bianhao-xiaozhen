@@ -43,6 +43,12 @@ function collect(role, night, kind) {
   }
 }
 for (const role of Object.keys(roleLines)) collect(role, 1, { type: "idle" });
+for (let seat = 1; seat <= 16; seat++) {
+  collect("bellkeeper", 1, { type: "blocked", intent: `原计划数${seat}号家的来客` });
+  for (const role of ["roundsman", "bellkeeper"]) {
+    for (const intent of ["观察", "跟踪"]) collect(role, 1, { type: "blocked", intent: `原计划${intent}${seat}号` });
+  }
+}
 for (const [role, kinds] of visiting) {
   for (const original of kinds) {
     for (let seat = 1; seat <= 16; seat++) {

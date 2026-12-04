@@ -7,7 +7,8 @@ const outDir = resolve("dist/astrocade");
 await build({
   configFile: false,
   mode: "astrocade",
-  plugins: [react()],
+  resolve: { alias: { "@town/i18n": resolve("src/ui/i18n") } },
+  plugins: [react({ jsxImportSource: "@town/i18n" })],
   publicDir: false,
   define: { "process.env.NODE_ENV": JSON.stringify("production") },
   build: {

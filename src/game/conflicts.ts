@@ -120,6 +120,32 @@ export function findConflicts(bundles: Bundle[], nameOf: (id: string) => string,
       if (f.k === "watch" || !named.length) doorLists.push({ item, night: f.night, house: f.house, present });
     }
   }
+  const counts = tagged.filter(item => item.fact.k === "doorCount");
+  for (const item of counts) {
+    const count = item.fact;
+    if (count.k !== "doorCount") continue;
+    for (const door of doorLists) {
+      if (door.house === count.house && door.night === count.night && door.present.length !== count.total)
+        clash(item, door.item, `第${count.night}夜，${nameOf(count.house)}家的访客人数对不上。`);
+    }
+    // 每一份证词可以同时证明证人和他认出的访客到场。仅在两份口供本身已互斥时提示冲突。
+    const atDoor = routes.filter(route => route.night === count.night && route.tos.includes(count.house));
+    const witnessVisits = atDoor.filter(route => route.item.bundle.id === item.bundle.id).map(route => route.who);
+    const byWitness = new Map<Bundle, Set<string>>();
+    for (const route of atDoor) {
+      const bundle = route.item.bundle;
+      if (bundle.id === item.bundle.id) continue;
+      const present = byWitness.get(bundle) ?? new Set(witnessVisits);
+      present.add(route.who);
+      byWitness.set(bundle, present);
+      if (present.size > count.total) clash(item, route.item, `第${count.night}夜，${nameOf(count.house)}家的访客人数对不上。`);
+    }
+    for (const other of counts) {
+      const f = other.fact;
+      if (f.k === "doorCount" && f.house === count.house && f.night === count.night && f.total !== count.total)
+        clash(item, other, `第${count.night}夜，${nameOf(count.house)}家的访客人数对不上。`);
+    }
+  }
   const byPerson = new Map<string, Route[]>();
   for (const route of routes) {
     const { item, night, who, tos } = route;

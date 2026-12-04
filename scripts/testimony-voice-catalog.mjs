@@ -9,6 +9,8 @@ const spell = (formatRole, kind) => speak({ night: 1, actorId: "4", formatRole, 
 const factionKinds = ["town", "neutral", "evil"];
 const target = "5";
 export const visiting = [
+  ["bellkeeper", Array.from({ length: 16 }, (_, others) => ({ type: "count", house: target, others }))],
+  ["roundsman", [{ type: "watch", house: target, visitor: "3" }, { type: "track", target, tos: ["3"] }]],
   ["watcher", [{ type: "watch", house: target }, { type: "watch", house: target, visitor: "3" }]],
   ["tracker", [[], ["3"]].map((tos) => ({ type: "track", target, tos }))],
   ["journalist", [[], ["3"]].map((tos) => ({ type: "journal", target, tos }))],

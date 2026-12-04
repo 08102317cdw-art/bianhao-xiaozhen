@@ -3,6 +3,7 @@ import type { RoleId } from "./types.ts";
 import type { DeliveryVoice } from "./voice-scenes.ts";
 
 const casting = {
+  bellkeeper: "watcher", roundsman: "watcher", lookout: "inspector",
   watcher: "watcher", tracker: "watcher", pathfinder: "watcher", journalist: "watcher",
   doctor: "doctor", medium: "doctor", swapper: "doctor", bystander: "doctor",
   inspector: "inspector", sheriff: "inspector", registrar: "inspector", confirmer: "inspector",
@@ -72,7 +73,8 @@ function hanNumber(value: string) {
 export function speechText(text: string) {
   return text.replace(/[\[\]【】]/g, "")
     .replace(/第\s*(\d+)\s*夜/g, (_, n: string) => `第${hanNumber(n)}晚`)
-    .replace(/(\d+)\s*号/g, (_, n: string) => `${hanNumber(n)}号`);
+    .replace(/(\d+)\s*号/g, (_, n: string) => `${hanNumber(n)}号`)
+    .replace(/有(\d+)人来过/g, (_, n: string) => `有${hanNumber(n)}人来过`);
 }
 
 export function directedTestimony(text: string, asks = false) {

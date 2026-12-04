@@ -16,6 +16,7 @@ export interface StreetFrame {
 
 // 动作决定镜头用语和图记，路线始终来自这份口供公开的事实。
 const actions = {
+  count: ["听门铃", "eye"], rendezvous: ["赴约接应", "lamp"],
   idle: ["留在住处", "lamp"], lurk: ["潜伏", "lamp"], suppress: ["按兵不动", "lamp"],
   blocked: ["行动受阻", "bar"], block: ["门前拦截", "bar"], watch: ["观察住处", "eye"],
   inspect: ["查验线索", "lens"], sheriff: ["登门查访", "lens"], track: ["跟踪目标", "eye"],
@@ -37,7 +38,9 @@ function statementFrames(actor: string, statement: Statement, voice: TestimonyVo
   const first: StreetFrame = { night, heading, quote, mark, homes: targets.length ? targets : [actor], routes: routes(actor, targets) };
   const frames = [first];
   for (const fact of facts) {
-    if (fact.k === "sighting") {
+    if (fact.k === "doorCount") {
+      frames.push({ night, heading: `另外来了 ${fact.total - 1} 人`, quote, homes: [fact.house], mark: "eye", routes: [] });
+    } else if (fact.k === "sighting") {
       frames.push({ night, heading: fact.visitor ? "认出一名访客" : "未见其他访客", quote, mark: "eye", homes: [fact.house],
         routes: fact.visitor ? routes(fact.visitor, [fact.house]) : [] });
     } else if (fact.k === "swap") {

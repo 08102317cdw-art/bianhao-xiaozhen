@@ -18,6 +18,19 @@ export function speak(input: SpeechInput, nameOf: (id: string) => string): State
   let text = "";
 
   switch (kind.type) {
+    case "count": {
+      visits([kind.house]);
+      controlled(actorId, false);
+      facts.push({ k: "doorCount", night, house: kind.house, total: kind.others + 1 });
+      text = `${n}，我守在${visit(kind.house)}门外。除我以外，有${kind.others}人来过。`;
+      break;
+    }
+    case "rendezvous": {
+      visits([kind.target]);
+      controlled(actorId, false);
+      text = `${n}，我去${visit(kind.target)}接应。`;
+      break;
+    }
     case "blocked": {
       visits([]);
       controlled(actorId, true);
@@ -253,6 +266,8 @@ export function intentPhrase(
   const t = targets[0];
   const nm = t ? nameOf(t) : "某人";
   switch (type) {
+    case "count": return `原计划数${nm}家的来客`;
+    case "rendezvous": return `原计划去${nm}接应`;
     case "watch":
       return `原计划观察${nm}`;
     case "protect":

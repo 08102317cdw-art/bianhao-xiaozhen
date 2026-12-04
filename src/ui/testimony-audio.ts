@@ -20,6 +20,10 @@ function take(voice: Cast, line: string, pause = 0): VoiceClip | undefined {
   const entries: Record<string, number[]> = cast[voice];
   const range = entries[line];
   if (!range) return;
+  if (range[2] === 2) {
+    const url = import.meta.env.MODE === "astrocade" ? platformAsset("town_cast_extra") : new URL("../assets/voices/cast-extra.mp3", import.meta.url).href;
+    return { url, start: range[0], duration: range[1], pause };
+  }
   const bank = range[2] ? "town" : voice;
   const url = import.meta.env.MODE === "astrocade" ? platformAsset(`town_cast_${bank}`) : castFiles[`../assets/voices/cast-${bank}.mp3`];
   return { url, start: range[0], duration: range[1], pause };

@@ -1,6 +1,9 @@
 export type Faction = "town" | "neutral" | "evil";
 
 export type RoleId =
+  | "bellkeeper"
+  | "roundsman"
+  | "lookout"
   | "hunter"
   | "registrar"
   | "pathfinder"
@@ -27,6 +30,8 @@ export type RoleId =
   | "disguiser";
 
 export type IntentType =
+  | "count"
+  | "rendezvous"
   | "idle"
   | "lurk"
   | "watch"
@@ -52,6 +57,7 @@ export type DeathCause = "night-kill" | "hunter" | "veteran" | "bodyguard" | "ex
 export type KillOutcome = "stopped" | "none" | "died";
 
 export type Fact =
+  | { k: "doorCount"; night: number; house: string; total: number }
   | { k: "visited"; night: number; who: string; to: string }
   | { k: "visits"; night: number; who: string; tos: string[] }
   | { k: "watch"; night: number; watcher: string; house: string; visitors: string[] }
@@ -75,6 +81,8 @@ export interface Statement {
 }
 
 export type SpeechKind =
+  | { type: "count"; house: string; others: number }
+  | { type: "rendezvous"; target: string }
   | { type: "blocked"; intent: string }
   | { type: "idle" }
   | { type: "lurk" }

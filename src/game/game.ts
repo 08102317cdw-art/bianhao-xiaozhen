@@ -61,7 +61,8 @@ function openCase(scenario: Scenario): GameState {
 }
 
 export function inquiryLimit(scenario: Scenario, night: number): number {
-  return scenario.mode === "campaign" && night > 1 ? 3 : scenario.inquiriesPerDay;
+  if (scenario.mode !== "campaign" || night <= 1) return scenario.inquiriesPerDay;
+  return scenario.players.length === 16 ? 5 : 3;
 }
 
 function initPlayer(spec: ScenarioPlayer, scenario: Scenario): PlayerState {

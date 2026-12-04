@@ -20,7 +20,7 @@ import { StreetDialog } from "./StreetScene.tsx";
 import { dawnFrames, inquiryFrames, type StreetFrame } from "./street-replay.ts";
 import { roleLines, verdictLines } from "../game/voice-scenes.ts";
 import { voiceForRole } from "../game/testimony-voice.ts";
-import { playSceneLine, prepareSceneVoices } from "./testimony-audio.ts";
+import { playSceneLine, prepareSceneVoices, testimonyAudio } from "./testimony-audio.ts";
 
 type DragState = { id: string; pointer: number; x: number; y: number; start: number; moved: boolean; over: boolean };
 type Cutscene = "deal" | "night" | "attack";
@@ -51,7 +51,7 @@ function BoardSymbol({ name }: { name: keyof typeof symbolPaths }) {
 const unknownFace: SeatFace = { faction: "unknown", role: "unknown", label: "?" };
 
 export function Play({
-  game, audio, soundControl, onChange, onHelp, onExit, onPause, onRestart, onNext, showOpening,
+  game, audio, soundControl, onChange, onHelp, onExit, onPause, onRestart, onNext, showOpening, inquiryShow,
 }: {
   game: GameState;
   audio: TownAudio;
@@ -63,6 +63,7 @@ export function Play({
   onRestart: () => void;
   onNext: { label: string; run: () => void } | null;
   showOpening: boolean;
+  inquiryShow: boolean;
 }) {
   const [focus, setFocus] = useState(() => focusAfterDeaths(game.players));
   const [over, setOver] = useState(false);
@@ -278,12 +279,20 @@ export function Play({
     if (game.phase === "execution" && !executeBlock(game, person.id)) onChange(execute(game, person.id));
   }
 
+  const stopNarration = useRef<(() => void) | undefined>(undefined);
+  useEffect(() => () => stopNarration.current?.(), [game.phase, inquiryShow]);
   function collectTestimony(id: string) {
     const next = inquire(game, id);
     if (next === game) return;
     setSeatNote(null);
     onChange(next);
-    showTestimony(next.log.at(-1)!);
+    const entry = next.log.at(-1)!;
+    if (inquiryShow) showTestimony(entry);
+    else {
+      const dialogue = inquiryFrames(entry).flatMap(f => f.speech ? [testimonyAudio(f.speech)] : []);
+      stopNarration.current = audio.playVoice(dialogue.every(d => d.clips.length) ? dialogue.flatMap(d => d.clips) : [],
+        dialogue.map(d => d.text).join(" "), () => {});
+    }
   }
 
   function showTestimony(entry: GameState["log"][number]) {

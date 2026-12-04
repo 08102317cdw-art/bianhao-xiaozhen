@@ -329,6 +329,12 @@
 .rule-list li::marker { color: #805327; }
 
 .audio-settings { display: grid; gap: 10px; }
+.preference-line { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 2.6rem; }
+.preference-line select { font: inherit; color: inherit; background: #eddfc5; border: 1px solid #ab987c; border-radius: 4px; padding: .2rem .4rem; }
+.preference-line input { width: 1.2rem; height: 1.2rem; accent-color: #79522f; }
+.campaign-index .full-table { width: 100%; margin: 0 0 .65rem; padding: .55rem .85rem; border-left: 4px solid #c89d63; }
+.full-table strong { font-size: 1.15rem; }
+:lang(en) .case-ticket-info, :lang(en) .chapter-cover-copy { overflow-wrap: anywhere; }
 .cast-audition { border: 1px solid #bdae91; border-radius: 7px; margin: 2px 0 0; padding: 8px 12px 12px; }
 .cast-audition legend { padding-inline: 4px; font-weight: 700; }
 .cast-audition p, .cast-subtitle { color: #67543c; font-size: .9rem; margin-bottom: 8px; }

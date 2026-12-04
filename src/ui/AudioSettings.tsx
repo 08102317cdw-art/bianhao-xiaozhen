@@ -39,11 +39,18 @@ export function AudioSettings({ audio, volumes, onChange }: { audio: TownAudio; 
   }
   return (
     <div className="audio-settings">
+      <label className="preference-line">界面语言 / Language
+        <select aria-label="Language" value={volumes.language ?? "zh"} onChange={event => onChange({ ...volumes, language: event.target.value === "en" ? "en" : "zh" })}>
+          <option value="zh" translate="no">简体中文</option><option value="en" translate="no">English</option>
+        </select>
+      </label>
+      <label className="preference-line">角色配音<input type="checkbox" checked={volumes.voice !== false} onChange={e => onChange({ ...volumes, voice: e.target.checked })}/></label>
+      <label className="preference-line">问询时自动播放演出<input type="checkbox" checked={volumes.inquiryShow !== false} onChange={e => onChange({ ...volumes, inquiryShow: e.target.checked })}/></label>
       <VolumeSlider label="背景音乐" value={volumes.music} onChange={(music) => onChange({ ...volumes, music })} />
       <VolumeSlider label="音效与配音" value={volumes.effects} onChange={(effects) => onChange({ ...volumes, effects })} />
       <fieldset className="cast-audition"><legend>同一句口供，听听不同的人</legend>
         <p>“{sameClue}”</p><div>{deliveryVoices.map(voice => <button key={voice} type="button" data-sound="manual"
-          disabled={!volumes.effects} aria-pressed={playing===voice} onClick={() => listen(voice)}>
+          disabled={!volumes.effects || volumes.voice === false} aria-pressed={playing===voice} onClick={() => listen(voice)}>
           {playing===voice ? "■" : "▷"} {castNames[voice]}</button>)}</div>
       </fieldset>
     </div>

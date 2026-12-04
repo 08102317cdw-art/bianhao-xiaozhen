@@ -323,6 +323,13 @@ function trueSpeech(
   if (!intent || intent.cancelled) return { ...base, kind: { type: "idle" } };
 
   switch (intent.type) {
+    case "count": {
+      const house = intent.targets[0];
+      if (!house) return { ...base, kind: { type: "idle" } };
+      const others = ctx.visits.filter(v => v.to === house && v.who !== player.id).length;
+      return { ...base, kind: { type: "count", house, others } };
+    }
+    case "rendezvous": return { ...base, kind: { type: "rendezvous", target: intent.targets[0]! } };
     case "watch": {
       const house = intent.targets[0];
       if (!house) return { ...base, kind: { type: "idle" } };
@@ -503,6 +510,13 @@ function generateLie(
 
   if ((claim === "registrar" && night !== 1) || (claim === "pathfinder" && night % 2 !== 0)) return { ...base, kind: { type: "idle" } };
   switch (claim) {
+    case "bellkeeper": {
+      const house = rotate();
+      if (!house) return { ...base, kind: { type: "idle" } };
+      const count = visits.filter(v => v.to === house && v.who !== player.id).length;
+      const others = accurate ? count : count > 0 ? count - 1 : 1;
+      return { ...base, kind: { type: "count", house, others } };
+    }
     case "watcher": {
       const house = rotate();
       if (!house) return { ...base, kind: { type: "idle" } };
@@ -652,6 +666,9 @@ function intentForRole(
   });
 
   switch (player.role) {
+    case "bellkeeper": return one("count", pickRotate(ring, night));
+    case "roundsman": return one(night % 2 ? "watch" : "track", pickRotate(ring, night));
+    case "lookout": return killerIntent?.type === "kill" ? one("rendezvous", killerIntent.targets[0]) : one("idle");
     case "watcher":
     case "inspector":
     case "tracker":

@@ -5,7 +5,7 @@ import { gameStorage, platformAsset } from "./platform.ts";
 
 export type SoundScene = OriginalSoundScene | "night" | "win";
 export type SoundCue = "file" | "shuffle" | "night" | "attack" | "dawn" | "seal" | "footsteps" | "stamp" | Sting;
-export type AudioVolumes = { music: number; effects: number };
+export type AudioVolumes = { music: number; effects: number; voice?: boolean; inquiryShow?: boolean; language?: "zh" | "en" };
 export type VoiceClip = { url: string; start: number; duration: number; pause: number };
 
 const preferenceKey = "bianhao-xiaozhen:audio";
@@ -57,7 +57,9 @@ export function readSoundPreference(): AudioVolumes {
     if (stored === "off") return { music: 0, effects: 0 };
     if (stored && stored !== "on") {
       const values = JSON.parse(stored) as Partial<AudioVolumes> | null;
-      return { music: volume(values?.music), effects: volume(values?.effects) };
+      return { music: volume(values?.music), effects: volume(values?.effects),
+        ...(values?.voice === false && { voice: false }), ...(values?.inquiryShow === false && { inquiryShow: false }),
+        ...(values?.language === "en" && { language: "en" }) };
     }
   } catch {
     // Use the original mix when the saved setting is unreadable.
@@ -146,7 +148,7 @@ export class TownAudio {
     if (context && this.#effects && volumes.effects !== previous.effects) {
       ramp(this.#effects, effectsLevel * volumes.effects / 100, context.currentTime, 0.08);
     }
-    if (!volumes.effects) this.#finishVoice?.();
+    if (!volumes.effects || volumes.voice === false) this.#finishVoice?.();
     if ((!previous.music && volumes.music) || (!previous.effects && volumes.effects)) this.activate();
   }
 
@@ -232,7 +234,7 @@ export class TownAudio {
   }
 
   preloadVoice(url: string) {
-    if (url && this.#volumes.effects && this.#context) void this.#voiceBuffer(url, this.#context).catch(() => {});
+    if (url && this.#volumes.voice !== false && this.#volumes.effects && this.#context) void this.#voiceBuffer(url, this.#context).catch(() => {});
   }
 
   #voiceBuffer(url: string, context: AudioContext) {
@@ -249,7 +251,7 @@ export class TownAudio {
 
   playVoice(clips: readonly VoiceClip[], text: string, onEnd: () => void) {
     this.#finishVoice?.();
-    if (!this.#volumes.effects || document.hidden) {
+    if (this.#volumes.voice === false || !this.#volumes.effects || document.hidden) {
       onEnd();
       return;
     }

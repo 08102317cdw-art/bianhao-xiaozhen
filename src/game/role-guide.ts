@@ -2,6 +2,9 @@ import { ROLES } from "./roles.ts";
 import type { RoleId } from "./types.ts";
 
 export const ROLE_GUIDE: Record<Exclude<RoleId, "godfather">, { example: string; question: string; answer: string }> = {
+  bellkeeper: { example: ROLES.bellkeeper.testimony, question: "两名铃匠同时报一人，是矛盾吗？", answer: "他们会听到彼此。若没有第三位访客，两份口供都正确。" },
+  roundsman: { example: ROLES.roundsman.testimony, question: "同一晚能同时报来客和去向吗？", answer: "不能。奇数夜观察访客，偶数夜才能跟踪目标。" },
+  lookout: { example: ROLES.lookout.testimony, question: "现场有接应人的足迹就一定有人遇害吗？", answer: "袭击者可能被拦截，受害者也可能被保护。接应人的行踪只能证明到场。" },
   hunter: { example: "第2夜，我在家警戒，3号和7号上门后均被击中。", question: "搜救队来访也会中枪吗？", answer: "会。警戒只看来访，不区分归属，也不消耗次数。若猎人当晚被拦截，警戒失效。" },
   registrar: { example: "第1夜，我验明了[5号]的身份。此人的真实身份是党徒。", question: "负责夜袭的人也能查明吗？", answer: "可以。登记查到卡牌上的真实角色。教父是隐藏职责，登记结果只写角色名。" },
   pathfinder: { example: "第2夜，我跟踪[4号]，看见他去了6号家。", question: "向导和4号分别去了哪一户？", answer: "向导访问4号家。4号访问6号家，守在6号家门口的观察者有机会认出4号。" },

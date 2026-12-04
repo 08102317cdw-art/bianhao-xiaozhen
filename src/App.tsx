@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
-import { createGame } from "./game/game.ts";
+import { createGame, inquiryLimit } from "./game/game.ts";
 import { freshSeed } from "./game/deal.ts";
 import { RULES } from "./game/rules.ts";
 import { ROLE_GUIDE } from "./game/role-guide.ts";
@@ -12,6 +12,7 @@ import type { Faction, GameState, RoleId, Scenario } from "./game/types.ts";
 import { Play } from "./ui/Play.tsx";
 import { RoleGlyph } from "./ui/glyphs.tsx";
 import { AudioButton, AudioSettings } from "./ui/AudioSettings.tsx";
+import { setLanguage } from "./ui/locale.ts";
 import { readSoundPreference, TownAudio, writeSoundPreference, type AudioVolumes } from "./audio.ts";
 import { clickCue } from "./interaction-audio.ts";
 import { CaseSketch } from "./ui/SketchArt.tsx";
@@ -39,6 +40,11 @@ export default function App() {
   const [ruleId, setRuleId] = useState<string | null>(null);
   const [playKey, setPlayKey] = useState(0);
   const [volumes, setVolumes] = useState(readSoundPreference);
+  setLanguage(volumes.language ?? "zh");
+  useEffect(() => {
+    document.documentElement.lang = volumes.language === "en" ? "en" : "zh-Hans";
+    document.title = volumes.language === "en" ? "Numbered Town" : "奇案小镇";
+  }, [volumes.language]);
   const [utility, setUtility] = useState<"audio" | "updates" | null>(null);
   const [audio] = useState(() => new TownAudio(volumes));
   const lastVolumeCue = useRef(0);
@@ -143,6 +149,7 @@ export default function App() {
           audio={audio}
           soundControl={soundControl}
           showOpening={route.firstNight ?? false}
+          inquiryShow={volumes.inquiryShow !== false}
           onChange={remember}
           onPause={() => leaveMatch(route.game.scenario, "map")}
           onHelp={() => leaveMatch(route.game.scenario, "codex")}
@@ -190,7 +197,7 @@ export default function App() {
       {route.name === "briefing" ? (
         <Briefing
           scenario={route.scenario}
-          onBack={() => setRoute({ name: route.scenario.mode === "skirmish" ? "custom" : "map" })}
+          onBack={() => setRoute({ name: route.scenario.id.startsWith("custom-") ? "custom" : "map" })}
           onStart={(seed) => start(route.scenario, seed)}
           onOpenRole={setCodexRole}
           audio={audio}
@@ -373,7 +380,7 @@ function Briefing({ scenario, onBack, onStart, onOpenRole, audio }: {
           <p className="briefing-copy">{scenario.briefing}</p>
         </details>
       </div>
-      <p className="briefing-quota">第 2 日可问询 {scenario.inquiriesPerDay} 人{scenario.mode === "campaign" ? " · 第 3 日起每日 3 人" : ""}</p>
+      <p className="briefing-quota">{`第 2 日可问询 ${scenario.inquiriesPerDay} 人`}{scenario.mode === "campaign" ? ` · 第 3 日起每日 ${inquiryLimit(scenario, 2)} 人` : ""}</p>
       <BriefingRoster players={scenario.players} onOpenRole={onOpenRole} audio={audio} />
       {scenario.mode !== "skirmish" && <details className="briefing-details">
         <summary>按种子重演</summary>

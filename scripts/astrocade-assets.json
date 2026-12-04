@@ -1,4 +1,8 @@
 {
+  "town_cast_extra": {
+    "type": "audio",
+    "url": "https://d16qq0o35va7kz.cloudfront.net/images/68a1c330-8001-7014-5930-35880d5da0e6/1796345652525_01M8Z8PS9DP7Z0RCXJFTWK20M8.mp3"
+  },
   "town_cast_town": {
     "type": "audio",
     "url": "https://d16qq0o35va7kz.cloudfront.net/images/68a1c330-8001-7014-5930-35880d5da0e6/1796276719916_01M8X6Z49CRFD3R02TCSFEP05K.mp3"

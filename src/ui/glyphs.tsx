@@ -5,6 +5,9 @@ import { InkDrawing } from "./SketchArt.tsx";
 import "./glyphs.css";
 
 const GLYPHS: Record<RoleId | "unknown", ReactNode> = {
+  bellkeeper: <><path className="ink-wash" d="M14 43h36l-5-7v-9a13 13 0 0 0-26 0v9z"/><path d="M13 43h38l-6-8v-8a13 13 0 0 0-26 0v8zM28 47q4 8 9 0M32 10v5"/></>,
+  roundsman: <><circle cx="32" cy="32" r="19"/><path d="M32 17v16l10 4M25 8h14"/><path className="ink-mark" d="m12 49 6-5m29 2 5 4"/></>,
+  lookout: <><path d="M10 49h44M17 48V19l19-6v35m4-27 7 3v23M27 31v4"/><path className="ink-mark" d="M36 9h13l5 6H38z"/></>,
   hunter: <>
     <path className="ink-wash" d="m13 31 18-16 19 17-5-1v18H18V31z" />
     <path d="m10 32 21-19 22 20m-36-4v20h28V29m-21 20V36h12v13" />
