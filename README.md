@@ -4,6 +4,11 @@
 
 这不是任何商业作品的复刻，也没有使用其名称、人物或文案。身份、镇名和界面都是为本作写的。
 
+## 五章版发布素材
+
+[B 站与 Toy 发布交接文档](publish/README.md) · [游戏包](publish/QianTown-Toy.zip) · [90 秒宣传片](publish/QianTown-90s.mp4) · [投稿文案](publish/QianTown-Publish.txt)
+
+视频和单文件游戏由 Git LFS 管理。下载投稿文件前请按交接文档拉取原件并校验。只做源码开发时可以用 `GIT_LFS_SKIP_SMUDGE=1 git clone` 跳过这两个文件。
 
 在线试玩：https://08102317cdw-art.github.io/qingshi-gongduan-play/
 

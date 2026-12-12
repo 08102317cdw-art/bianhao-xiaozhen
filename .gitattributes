@@ -1,0 +1,5 @@
+publish/QianTown-90s.mp4 filter=lfs diff=lfs merge=lfs -text
+publish/numbered-town.html filter=lfs diff=lfs merge=lfs -text
+publish/*.txt text eol=lf
+publish/*.srt text eol=lf
+publish/SHA256SUMS text eol=lf
