@@ -1,5 +1,7 @@
 import { useEffect, useRef } from "react";
 import { AFFILIATIONS, affiliationOfRole, factionLabel, factionOfRole, roleName, ROLE_ORDER } from "../game/roles.ts";
+import { investigations, investigationFor } from "../game/investigation.ts";
+import { RolePortrait } from "./RolePortrait.tsx";
 import type { TownAudio } from "../audio.ts";
 import { roleLines } from "../game/voice-scenes.ts";
 import { voiceForRole } from "../game/testimony-voice.ts";
@@ -19,6 +21,7 @@ export function CustomCase({ audio, draft, onChange, onReview }: {
   onChange: (draft: CustomCaseDraft) => void;
   onReview: (scenario: Scenario) => void;
 }) {
+  const tool = investigationFor(draft);
   const error = customCaseError(draft);
   const stop = useRef<(() => void) | undefined>(undefined);
   useEffect(() => () => stop.current?.(), []);
@@ -44,11 +47,23 @@ export function CustomCase({ audio, draft, onChange, onReview }: {
           </select>
         </label>
       </div>
+      <fieldset className="editor-investigation">
+        <legend>专属调查</legend>
+        <div>
+          <button type="button" aria-pressed={!tool} onClick={() => onChange({...draft, investigation: undefined})}>经典</button>
+          {(["harbor", "express", "clocktower"] as const).map(key =>
+            <button key={key} type="button" aria-pressed={draft.investigation === key}
+              onClick={() => onChange({...draft, investigation: key})}>{investigations[key].title}</button>
+          )}
+        </div>
+        {tool && <p aria-live="polite">{tool.description}</p>}
+      </fieldset>
       <fieldset>
         <legend>角色名册（{draft.roles.length} 人）</legend>
         <div className="case-editor-roster">
           {draft.roles.map((role, index) => (
             <div className="case-editor-row" key={index}>
+              <RolePortrait role={role} />
               <select aria-label={`名册第 ${index + 1} 项角色`} value={role} onChange={(event) => castRole(index,event.target.value as RoleId)}>
                 {availableRoles.map((group) => <optgroup label={factionLabel(group.faction)} key={group.faction}>
                   {group.roles.map((entry) => <option key={entry} value={entry}>{roleName(entry)} · {AFFILIATIONS[affiliationOfRole(entry)].name}</option>)}
@@ -60,7 +75,7 @@ export function CustomCase({ audio, draft, onChange, onReview }: {
         </div>
         <div className="case-editor-tools">
           <button className="btn ghost" type="button" data-sound="drop" disabled={draft.roles.length >= customCaseLimits.max} onClick={() => setRoles([...draft.roles, "bystander"])}>添加角色</button>
-          <button className="btn ghost" type="button" data-sound="peek" onClick={() => onChange({ ...defaultCustomCase(Math.floor(Math.random() * 999999999)), title: draft.title })}>随机名册</button>
+          <button className="btn ghost" type="button" data-sound="peek" onClick={() => onChange({ ...draft, roles: defaultCustomCase().roles })}>随机名册</button>
         </div>
       </fieldset>
       {error ? <p className="case-editor-error" role="status">{error}</p> : null}

@@ -3,8 +3,8 @@
   max-height: 94dvh;
   margin: auto;
   padding: 0;
-  border: 1px solid #75867b;
-  border-radius: 12px;
+  border: 1px solid #bca277;
+  border-radius: 5px;
   color: #eee7d5;
   background: #192c31;
   box-shadow: 0 20px 90px #051013bb;
@@ -12,19 +12,47 @@
 }
 .street-dialog::backdrop { background: #071217dc; }
 .street-dialog > header, .street-caption, .street-controls { display: flex; align-items: center; gap: 10px; }
-.street-dialog > header { justify-content: space-between; padding: 13px 18px; border-bottom: 1px solid #53635e; }
+.street-dialog > header { justify-content: space-between; padding: 7px 13px 7px 18px; border-bottom: 1px solid #53635e; }
 .street-dialog h2 { font: 700 clamp(1.1rem, 4vw, 1.45rem) "Songti SC", SimSun, serif; letter-spacing: .08em; }
-.street-dismiss-hint { flex-shrink: 0; padding: 4px 0; border: 0; background: transparent; color: #c8cbbd; font-size: .8rem; }
-.street-playback { width: 100%; text-align: left; background: #1b2b30; color: #f4ead5; }
+.street-dismiss-hint b { font-size:1.25rem; font-weight:400; color:#ffce88; }
+.street-dismiss-hint { display:flex; align-items:center; gap: 12px; flex-shrink: 0; min-width:42px; min-height:42px; justify-content:center; padding: 4px 8px; border: 0; background: transparent; color: #c8cbbd; font-size: .8rem; }
+.street-playback { display:grid; grid-template-columns: minmax(0,1fr) auto; width: 100%; text-align: left; background: #102528; color: #f4ead5; }
+.street-playback > :is(.street-map,.street-caption,.street-progress) {grid-column:1/-1;}
+.street-progress {height:2px; background:#47514b;}
+.street-progress span {display:block; height:100%; background:#efbd78;}
+.street-caption strong {color:#ffd499;}
+.street-unverified {display:block; margin-bottom:3px; color: #acd4d0; font-size:.75rem;}
 .street-caption { padding: 10px 15px; min-height: 40px; background: #233338; }
 .street-caption span, .street-caption small { font-size: .76rem; font-variant-numeric: tabular-nums; color: #c8cbbd; }
 .street-caption strong { font-size: .94rem; }
 .street-caption small { margin-inline-start: auto; }
-.street-map { display: block; width: 100%; height: auto; max-height: 48dvh; background: radial-gradient(ellipse at 36% 20%, #344945, #1d3439 78%); }
+.street-map {
+  --map-hue:#2e5151;
+  display:block;
+  width:100%;
+  height:auto;
+  max-height:49dvh;
+  background: radial-gradient(ellipse at 36% 30%,var(--map-hue), #142e32);
+}
+.street-map[data-district=blizzard] { --map-hue:#527884; }
+.street-map[data-district=harbor] { --map-hue:#196363; }
+.street-map[data-district=express] { --map-hue:#68624e; }
+.street-map[data-district=clocktower] { --map-hue:#724d47; }
+.street-map[data-district=blizzard] .roof-grain {stroke:#e4eff4;stroke-width:2;opacity:.74;}
+.street-map[data-district=express] .street-centerline {stroke-width:5; stroke-dasharray:1 8;}
+.street-map[data-district=harbor] .street-garden {stroke:#8accc5;}
+.street-lantern, .street-plaza {pointer-events:none;}
+.street-lantern {opacity:.72;}
+.street-plaza {fill:none; stroke:#dbd4b9; opacity:.32;}
+.plaza-face { fill: #244147; }
+.house-hit {fill:transparent;}
+.house-halo { fill:#fabc5824; stroke:#ffca78; stroke-width:1.6; stroke-dasharray:4 2; }
+.street-house[data-origin=true] .house-halo {fill:#74dbdb2c; stroke:#8df0d2; stroke-width:1.4; stroke-dasharray:none;}
+.street-house[role=button]:is(:focus-visible,:hover) .house-hit { fill:#eacf9638; stroke:#f8cd7a; stroke-width:1.5; }
 .street-lane { fill: none; stroke: #192a31; stroke-width: 10; }
 .street-centerline { stroke: #82908a; stroke-width: .7; stroke-dasharray: 6 7; opacity: .65; }
-.street-map[data-dawn=true] { background: linear-gradient(125deg,#b1aa89 -15%,#647f76 40%,#3c585c 86%); }
-.street-map[data-dawn=true] .street-lane { stroke: #3a5050; }
+.street-map[data-dawn=true] { background: linear-gradient(125deg,#ad9672 -32%,var(--map-hue) 45%,#203b3d 97%); }
+.street-map[data-dawn=true] .street-lane { stroke: #253938; }
 .street-map[data-dawn=true] .house-cast { fill: #182f34; transform: skewX(-24deg) scaleX(1.2); opacity: .38; }
 .house-cast { fill: #172c32; opacity: .6; }
 .roof-grain,.house-masonry { fill: none; stroke: #ced2b9; opacity: .3; stroke-width: .7; }
@@ -50,9 +78,9 @@
 .house-door { fill: #344b4c; }
 .house-window { fill: #9baaa0; }
 .house-doorstep { fill: #5a6e68; }
-.house-number { fill: #fff2cf; font: bold 11px Georgia, serif; text-anchor: middle; }
-.street-house[data-lit=true] .house-wall { fill: #947653; }
-.street-house[data-lit=true] .house-roof { fill: #bb9668; }
+.house-number { fill: #fff2cf; font: 800 17px Georgia, serif; text-anchor: middle; stroke:#11272a; stroke-width:3.5; paint-order:stroke; stroke-linejoin:round; }
+.street-house[data-lit=true] .house-wall { fill: #b67644; }
+.street-house[data-lit=true] .house-roof { fill: #ebbb75; }
 .street-house[data-lit=true] .house-window, .street-house[data-origin=true] .house-window {
   fill: #ffe0a2; filter: drop-shadow(0 0 3px #ffc766);
 }
@@ -61,23 +89,42 @@
 .trail-print { fill: #e5bd83; }
 .scene-connection { fill: none; stroke: #ffbba0; stroke-width: 1.6; stroke-dasharray: 1; stroke-linecap: round; }
 .street-walker { display: none; }
-.street-evidence { border-top: 1px solid #53635e; padding: 11px 16px 4px; line-height: 1.55; }
+.street-evidence { padding: 11px 16px; line-height: 1.55; }
 .street-evidence strong { display: block; color: #ffd39a; font-size: .87rem; font-variant-numeric: tabular-nums; }
-.street-evidence p { color: #e4e4d8; font-size: .91rem; white-space: pre-line; }
+.street-evidence p { color: #fff1d8; font-size: .91rem; white-space: pre-line; }
 .street-related { margin-top: 7px; border-block-start: 1px dashed #64756b; padding-top: 5px; font-size: .84rem; }
 .street-related summary { cursor: pointer; color: #ebc891; }
+.street-playback:has(.street-progress) :is(.street-controls,.street-evidence) {grid-column:1/-1;}
+.street-playback:not(:has(.street-progress)) .street-controls {padding-block:7px;}
 .street-controls { flex-wrap: wrap; justify-content: flex-end; gap: 6px; padding: 4px 12px 9px; }
 .street-controls button, .street-replay-link {
-  min-height: 34px; padding: 4px 8px; color: #f4d7a2; background: transparent; border: 1px solid #697568; border-radius: 5px; font-size: .8rem;
+  min-height: 40px; padding: 4px 9px; color: #f4d7a2; background: transparent; border: 1px solid #697568; border-radius: 5px; font-size: .8rem;
+}
+.street-controls .street-autoplay {margin-inline-end:auto; padding-inline: 5px; border-color:transparent;}
+.street-controls .street-autoplay span {margin-inline-end:6px;}
+.street-controls .street-autoplay[aria-pressed=true] {color: #9fe7d8;}
+.street-controls .street-again {width:40px; display:grid; place-items:center;}
+.street-again svg {width:20px; fill:none; stroke:currentColor; stroke-linecap:round; stroke-width:1.8;}
+.street-controls button:not(:disabled):hover {border-color:#ebcb99; background:#73553359;}
+@media(max-width:500px){
+  .street-dismiss-hint span {display:none;}
+  .street-controls {gap:4px; padding-inline:6px;}
+  .street-controls button {padding-inline:6px;}
+  .street-evidence {padding-inline:10px;}
+  .street-caption {padding-inline:10px;}
 }
 .street-controls button:disabled { opacity: .38; }
 .street-replay-link { margin-top: 7px; }
-.dawn-notice .street-playback { border: 1px solid #65766e; border-radius: 8px; overflow: hidden; }
-.dawn-notice[open]::backdrop { background: radial-gradient(ellipse at 50% 34%, #304344, #13242a 80%); }
-.dawn-notice .street-map { max-height: min(29dvh, 230px); }
-.dawn-notice .dawn-notice-body { width: min(100%, 490px); gap: 8px; }
-.dawn-notice .death-card-anchor { --big-card-width: 74px; --big-card-height: 86px; --big-card-icon: 32px; --big-card-title-size: 12px; }
-.dawn-notice .street-evidence { padding-block: 6px; }
+.dawn-notice .street-playback { border: 1px solid #b5a37a; border-radius: 4px; overflow: hidden; }
+.dawn-notice .street-map { max-height: min(38dvh, 339px); }
+.dawn-notice .street-evidence { padding-block: 7px; }
+@media (max-height:670px) {
+  .dawn-notice .street-map {max-height:31dvh;}
+  .dawn-notice .street-caption {padding-block:6px; min-height:32px;}
+}
+@media (max-height:515px) and (min-width:620px) {
+  .dawn-notice .street-map {max-height:44dvh;}
+}
 @keyframes street-trace { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @keyframes street-lamp { from { fill: #9baaa0; filter: none; } 65% { fill: #fff2c8; } }
 @keyframes street-wall { from { fill: #546b69; } }
@@ -94,7 +141,7 @@
   .street-house[data-lit=true] .house-window { animation: street-lamp .55s var(--arrival) both; }
   .street-house[data-lit=true] .house-wall { animation: street-wall .48s var(--arrival) both; }
   .street-house[data-lit=true] .house-roof { animation: street-roof .48s var(--arrival) both; }
-  .street-house[data-lit=true] .house-spill, .street-sign { animation: street-appear .32s var(--arrival) both; }
+  .street-house[data-lit=true] .house-spill, .street-sign, .street-house[data-lit=true] .house-halo { animation: street-appear .32s var(--arrival) both; }
   .house-effect { transform-box: fill-box; transform-origin: center; animation: street-imprint .76s var(--arrival) ease-out both; }
   .effect-eye { transform-origin: right bottom; animation-name: street-sweep; }
   .effect-lens { animation-name: lens-search; }
@@ -104,4 +151,15 @@
   .walker-vanish { animation: street-appear .15s both, walker-away .2s var(--walk-end) forwards; }
   .walker-coat { animation: walker-stride .16s ease-in-out 13 alternate; }
   .street-evidence > strong { animation: street-appear .24s ease-out both; }
+}
+@media (max-height:520px) and (min-width:590px) {
+  .street-dialog {width: min(94vw,865px);}
+  .street-dialog > header {padding-block:2px;}
+  .street-dialog .street-playback {grid-template-columns: 48% minmax(0,1fr); align-items:center;}
+  .street-dialog .street-playback > .street-map {grid-column:1;grid-row:1/5;max-height: min(78dvh,calc(94dvh - 48px));}
+  .street-dialog .street-playback :is(.street-evidence,.street-caption,.street-controls,.street-progress) {grid-column:2;}
+  .street-dialog .street-controls {padding-inline:6px; gap:4px;}
+  .street-dialog .street-controls button {padding-inline:5px;}
+  .street-dialog .street-evidence {padding:6px 12px;}
+  .street-dialog > .street-map {max-height:calc(94dvh - 90px);}
 }

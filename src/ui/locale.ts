@@ -1,9 +1,15 @@
 import entries from "./locale-en.json";
+import codex from "./codex-en.json";
+import story from "./story-en.json";
+import motion from "./motion-en.json";
+import play from "./play-en.json";
+import sound from "./sound-en.json";
+import archive from "./archive-en.json";
 
 export type Language = "zh" | "en";
 let language: Language = "zh";
 export const setLanguage = (value: Language) => { language = value; };
-const table: Record<string, string> = entries;
+const table: Record<string, string> = { ...entries, ...story, ...play, ...motion, ...sound, ...archive, ...codex };
 const han = /[\u3400-\u9fff]/;
 const escaped = (part: string) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const patterns = Object.entries(table).filter(([key]) => key.includes("§"))
@@ -49,7 +55,7 @@ function children(value: unknown): unknown {
   if (!Array.isArray(value)) return value;
   if (value.every(v => typeof v === "string" || typeof v === "number")) {
     const line = english(value.join(""));
-    if (!han.test(line)) return line;
+    if (!han.test(line)) return [line];
   }
   return value.map(children);
 }

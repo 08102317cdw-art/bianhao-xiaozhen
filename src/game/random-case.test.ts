@@ -67,34 +67,32 @@ describe("随机案件", () => {
     }
   });
 
-  it("用真实身份检验各关的公开证据，包含换门、多名拦截者和多名清洁工", () => {
-    for (const template of [tutorial, ...campaign, mixed]) {
-      for (let seed = 0; seed < 16; seed++) {
-        let game = createGame(template, seed);
-        expect(game.status).toBe("playing");
-        for (let i = 0; i < 4; i++) {
-          const archive = game.archives.at(-1)!;
-          const tag = `${template.id} 种子 ${seed} 第 ${archive.night} 夜`;
-          for (const id of archive.aliveAtStart) {
-            const facts = game.truth[id]!.at(-1)!.facts;
-            const own = facts.find((f) => f.k === "visits" && f.who === id);
-            expect(archive.visits.filter((v) => v.who === id).length, tag).toBeLessThanOrEqual(1);
-            for (const fact of facts) {
-              if (fact.k !== "sighting") continue;
-              const others = archive.visits.filter((v) => v.to === fact.house && v.who !== id).map((v) => v.who);
-              if (others.length) expect(others, tag).toContain(fact.visitor);
-              else expect(fact.visitor, tag).toBeUndefined();
-            }
-            expect(own?.k === "visits" && [...own.tos].sort(), tag)
-              .toEqual(archive.visits.filter((v) => v.who === id).map((v) => v.to).sort());
+  it.each([tutorial, ...campaign, mixed])("用真实身份检验 $id 的公开证据、换门、拦截与清理", (template) => {
+    for (let seed = 0; seed < 16; seed++) {
+      let game = createGame(template, seed);
+      expect(game.status).toBe("playing");
+      for (let i = 0; i < 4; i++) {
+        const archive = game.archives.at(-1)!;
+        const tag = `${template.id} 种子 ${seed} 第 ${archive.night} 夜`;
+        for (const id of archive.aliveAtStart) {
+          const facts = game.truth[id]!.at(-1)!.facts;
+          const own = facts.find((f) => f.k === "visits" && f.who === id);
+          expect(archive.visits.filter((v) => v.who === id).length, tag).toBeLessThanOrEqual(1);
+          for (const fact of facts) {
+            if (fact.k !== "sighting") continue;
+            const others = archive.visits.filter((v) => v.to === fact.house && v.who !== id).map((v) => v.who);
+            if (others.length) expect(others, tag).toContain(fact.visitor);
+            else expect(fact.visitor, tag).toBeUndefined();
           }
-          // 即使把所有已生成的口供都交给核验器，诚实证据也应容得下实际发生的对局。
-          const evidence = { ...game, players: game.players.map((p) => ({ ...p, testimonyNight: game.spoken[p.id]!.at(-1)!.night })) };
-          expect(rejectionReason(evidence, new Map(game.players.map((p) => [p.id, p.role]))), tag).toBeNull();
-          if (game.status !== "playing") break;
-          game = spare(toJudgement(dismissDawn(game)));
-          if (game.nightsResolved === archive.night) break;
+          expect(own?.k === "visits" && [...own.tos].sort(), tag)
+            .toEqual(archive.visits.filter((v) => v.who === id).map((v) => v.to).sort());
         }
+        // 即使把所有已生成的口供都交给核验器，诚实证据也应容得下实际发生的对局。
+        const evidence = { ...game, players: game.players.map((p) => ({ ...p, testimonyNight: game.spoken[p.id]!.at(-1)!.night })) };
+        expect(rejectionReason(evidence, new Map(game.players.map((p) => [p.id, p.role]))), tag).toBeNull();
+        if (game.status !== "playing") break;
+        game = spare(toJudgement(dismissDawn(game)));
+        if (game.nightsResolved === archive.night) break;
       }
     }
   });

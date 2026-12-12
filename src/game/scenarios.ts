@@ -1,8 +1,9 @@
+import { harborCases, expressCases, clocktowerCases } from "./final-cases.ts";
 import { blizzardCases } from "./blizzard.ts";
 import { caseTemplate } from "./deal.ts";
 import type { Scenario } from "./types.ts";
 
-export const tutorial = caseTemplate("tutorial", "教学", "初次问询", "查看黎明通报，任选一位活人问询。可以在案卷中对照两份口供，再决定今天是否处刑。", 3,
+export const tutorial = caseTemplate("tutorial", "教学", "初次问询", "你是镇长。四位镇民里有一名黑手党，他会冒充好人。天亮后，点选活人问询，对照口供。找出并处刑黑手党即可获胜。", 3,
     ["watcher", "doctor", "mafioso", "bystander"]);
 tutorial.tutorial = [
   { kind: "tap", title: "查看通报", body: "先看本夜公开了哪些线索。点座位或街区里的住所，可以查看档案。" },
@@ -40,6 +41,9 @@ export interface CampaignChapter {
 export const chapters: CampaignChapter[] = [
   { id: "ring-road", number: 1, title: "环线疑案", district: "环线老城区", scenarios: ringRoadCases },
   { id: "blizzard", number: 2, title: "暴雪山庄", district: "北岭 · 封山搜救站", scenarios: blizzardCases },
+  { id: "harbor", number: 3, title: "雾港来信", district: "南湾 · 第七码头", scenarios: harborCases },
+  { id: "express", number: 4, title: "午夜专列", district: "环城铁路 · 夜行线", scenarios: expressCases },
+  { id: "clocktower", number: 5, title: "钟楼终局", district: "旧镇公所 · 报时塔", scenarios: clocktowerCases },
 ];
 
 export const campaign = chapters.flatMap((chapter) => chapter.scenarios);

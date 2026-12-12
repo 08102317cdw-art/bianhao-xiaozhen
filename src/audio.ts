@@ -1,11 +1,11 @@
 import { renderTownScore, type SoundScene as OriginalSoundScene } from "./score.ts";
-import { playSting, type Sting } from "./stings.ts";
+import { isSting, playSting, type Sting } from "./stings.ts";
 import { makeInteractionSample, type InteractionCue } from "./interaction-audio.ts";
 import { gameStorage, platformAsset } from "./platform.ts";
 
 export type SoundScene = OriginalSoundScene | "night" | "win";
 export type SoundCue = "file" | "shuffle" | "night" | "attack" | "dawn" | "seal" | "footsteps" | "stamp" | Sting;
-export type AudioVolumes = { music: number; effects: number; voice?: boolean; inquiryShow?: boolean; language?: "zh" | "en" };
+export type AudioVolumes = { music: number; effects: number; voice?: boolean; inquiryShow?: boolean; nightShow?: boolean; language?: "zh" | "en" };
 export type VoiceClip = { url: string; start: number; duration: number; pause: number };
 
 const preferenceKey = "bianhao-xiaozhen:audio";
@@ -27,6 +27,17 @@ const musicFiles = (): Record<SoundScene, string> => import.meta.env.MODE === "a
   night: new URL("./assets/audio/night-stakeout.mp3", import.meta.url).href,
   win: new URL("./assets/audio/case-closed.mp3", import.meta.url).href,
 };
+// Each cue is a seamless stereo arrangement with location sounds woven into
+// its score. Fetch and decode only the district the player actually enters.
+const chapterScores = {
+  "ring-road": { title: "环线夜雨", transpose: 0, url: new URL("./assets/audio/score-ring-road.mp3", import.meta.url).href },
+  blizzard: { title: "雪落北岭", transpose: 2, url: new URL("./assets/audio/score-blizzard.mp3", import.meta.url).href },
+  harbor: { title: "潮汐电报", transpose: -2, url: new URL("./assets/audio/score-harbor.mp3", import.meta.url).href },
+  express: { title: "铁轨上的影子", transpose: 3, url: new URL("./assets/audio/score-express.mp3", import.meta.url).href },
+  clocktower: { title: "第十三响", transpose: 0, url: new URL("./assets/audio/score-clocktower.mp3", import.meta.url).href },
+};
+type ChapterScore = (typeof chapterScores)[keyof typeof chapterScores];
+
 const effects = (): Record<FileCue, string> => import.meta.env.MODE === "astrocade" ? {
   file: platformAsset("town_folio_turn"),
   shuffle: platformAsset("town_cards_riffle"),
@@ -59,6 +70,7 @@ export function readSoundPreference(): AudioVolumes {
       const values = JSON.parse(stored) as Partial<AudioVolumes> | null;
       return { music: volume(values?.music), effects: volume(values?.effects),
         ...(values?.voice === false && { voice: false }), ...(values?.inquiryShow === false && { inquiryShow: false }),
+        ...(values?.nightShow === false && { nightShow: false }),
         ...(values?.language === "en" && { language: "en" }) };
     }
   } catch {
@@ -75,7 +87,12 @@ export function writeSoundPreference(volumes: AudioVolumes) {
   }
 }
 
-type MusicTrack = { scene: SoundScene; source: AudioBufferSourceNode; gain: GainNode };
+type MusicTrack = {
+  key: string;
+  source: AudioBufferSourceNode;
+  gain: GainNode;
+  startedAt: number;
+};
 
 function softenedLoop(context: AudioContext, buffer: AudioBuffer) {
   const overlap = Math.floor(buffer.sampleRate * 0.35);
@@ -115,7 +132,9 @@ export class TownAudio {
   #ducked = false;
   #loadedEffects = false;
   #active: MusicTrack | null = null;
-  #loadingScene: SoundScene | null = null;
+  #loadingKey: string | null = null;
+  #chapter: ChapterScore | null = null;
+  #chapterPosition = 0;
   #finishedWin = false;
   #request = 0;
   #finishVoice?: () => void;
@@ -152,13 +171,22 @@ export class TownAudio {
     if ((!previous.music && volumes.music) || (!previous.effects && volumes.effects)) this.activate();
   }
 
+  get chapterTitle() { return this.#chapter?.title; }
+
+  setChapter(id: string | null) {
+    const chapter = id && Object.hasOwn(chapterScores, id) ? chapterScores[id as keyof typeof chapterScores] : null;
+    if (chapter === this.#chapter) return;
+    if (this.#chapter) this.#buffers.delete(this.#chapter.url);
+    this.#chapter = chapter;
+    this.#chapterPosition = 0;
+    this.#syncMusic();
+  }
+
   setScene(scene: SoundScene) {
     if (this.#scene === scene) return;
     this.#scene = scene;
     this.#finishedWin = false;
     if (scene === "town") this.setDucked(false);
-    this.#request++;
-    this.#loadingScene = null;
     this.#syncMusic();
   }
 
@@ -189,14 +217,19 @@ export class TownAudio {
     const output = this.#effects;
     if (!context || !output) return;
     let cancelled = false;
-    let active: { source: AudioBufferSourceNode; level: GainNode } | undefined;
+    let active: { source?: AudioBufferSourceNode; level: GainNode } | undefined;
     const started = performance.now();
     const canStart = () => !cancelled && this.#context === context && context.state === "running"
       && !!this.#volumes.effects && !document.hidden;
     const run = () => {
       if (!canStart()) return;
-      if (cue === "correct" || cue === "celebrate" || cue === "miss") {
-        try { playSting(cue, context, output); } catch { /* A missing synth node should not stop the match. */ }
+      if (isSting(cue)) {
+        try {
+          const level = context.createGain();
+          level.connect(output);
+          active = { level };
+          playSting(cue, context, level, context.currentTime, this.#chapter?.transpose);
+        } catch { /* A missing synth node should not stop the match. */ }
         return;
       }
       void this.#buffer(effects()[cue], context).then((buffer) => {
@@ -229,7 +262,7 @@ export class TownAudio {
       if (!active || context.state === "closed") return;
       const now = context.currentTime;
       ramp(active.level, 0, now, 0.035);
-      active.source.stop(now + 0.04);
+      active.source?.stop(now + 0.04);
     };
   }
 
@@ -352,6 +385,8 @@ export class TownAudio {
       }
       const source = context.createBufferSource();
       source.buffer = buffer;
+      // Slight differences in strike keep consecutive pencil and paper hits natural.
+      if (source.playbackRate && cue !== "adjust") source.playbackRate.value = .967 + Math.random() * .066;
       source.connect(output);
       source.onended = () => source.disconnect();
       source.start();
@@ -368,7 +403,8 @@ export class TownAudio {
     this.#music = null;
     this.#effects = null;
     this.#active = null;
-    this.#loadingScene = null;
+    this.#chapterPosition = 0;
+    this.#loadingKey = null;
     this.#loadedEffects = false;
     this.#buffers.clear();
     this.#recentVoiceBanks.clear();
@@ -418,8 +454,10 @@ export class TownAudio {
     return pending;
   }
 
-  #musicBuffer(scene: SoundScene, context: AudioContext) {
-    return this.#buffer(musicFiles()[scene], context).catch((failure: unknown) => {
+  #musicBuffer(scene: SoundScene, context: AudioContext, chapter: ChapterScore | null) {
+    const original = () => this.#buffer(musicFiles()[scene], context);
+    const recording = chapter ? this.#buffer(chapter.url, context).catch(original) : original();
+    return recording.catch((failure: unknown) => {
       if (scene === "win" || !window.OfflineAudioContext || context !== this.#context) throw failure;
       const originalScene = scene === "town" ? "town" : "match";
       const fallback = this.#fallbackScores.get(originalScene);
@@ -435,15 +473,23 @@ export class TownAudio {
     const output = this.#music;
     const scene = this.#scene;
     if (!context || !output || context.state !== "running" || !this.#volumes.music || document.hidden) return;
-    if (this.#active?.scene === scene || this.#loadingScene === scene || (scene === "win" && this.#finishedWin)) return;
-    if (scene === "night") void this.#buffer(musicFiles().match, context).catch(() => {});
+    const chapter = scene === "town" || scene === "match" ? this.#chapter : null;
+    const key = chapter?.url ?? scene;
+    // Cancel stale decodes even when returning to the still-playing track.
+    if (this.#loadingKey === key) return;
+    if (this.#loadingKey !== null) {
+      this.#request++;
+      this.#loadingKey = null;
+    }
+    if (this.#active?.key === key || (scene === "win" && this.#finishedWin)) return;
+    if (scene === "night") void this.#buffer(this.#chapter?.url ?? musicFiles().match, context).catch(() => {});
     if (scene === "match") {
       void this.#buffer(musicFiles().night, context).catch(() => {});
       void this.#buffer(musicFiles().win, context).catch(() => {});
     }
     const request = ++this.#request;
-    this.#loadingScene = scene;
-    void this.#musicBuffer(scene, context).then((buffer) => {
+    this.#loadingKey = key;
+    void this.#musicBuffer(scene, context, chapter).then((buffer) => {
       if (request !== this.#request || this.#context !== context || !this.#volumes.music || document.hidden) return;
       const source = context.createBufferSource();
       const gain = context.createGain();
@@ -452,15 +498,18 @@ export class TownAudio {
       source.loop = scene !== "win";
       gain.gain.value = 0;
       source.connect(gain).connect(output);
-      source.start();
+      // Preserve the phrase over night/day changes instead of repeating bar 1.
+      const offset = chapter ? this.#chapterPosition % buffer.duration : 0;
+      source.start(now, offset);
       ramp(gain, 1, now, 0.65);
       if (this.#active) {
         const previous = this.#active;
+        if (previous.key === this.#chapter?.url) this.#chapterPosition = now - previous.startedAt;
         ramp(previous.gain, 0, now, 0.65);
         previous.source.onended = () => { previous.source.disconnect(); previous.gain.disconnect(); };
         previous.source.stop(now + 0.7);
       }
-      this.#active = { scene, source, gain };
+      this.#active = { key, source, gain, startedAt: now - offset };
       if (scene === "win") {
         source.onended = () => {
           source.disconnect();
@@ -472,7 +521,7 @@ export class TownAudio {
         };
       }
     }).catch(() => {}).finally(() => {
-      if (request === this.#request) this.#loadingScene = null;
+      if (request === this.#request) this.#loadingKey = null;
     });
   }
 }

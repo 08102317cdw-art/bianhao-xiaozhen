@@ -1,115 +1,34 @@
-import type { CSSProperties } from "react";
 import { createSkirmish } from "../game/skirmish.ts";
 import { freshSeed } from "../game/deal.ts";
 import { campaign, chapters, tutorial, type CampaignChapter } from "../game/scenarios.ts";
 import { clearedForProgress, type SaveData } from "../game/storage.ts";
 import type { GameState, Scenario } from "../game/types.ts";
-import { CaseSketch, CitySketch, InkDrawing } from "./SketchArt.tsx";
-import blizzardArt from "../assets/blizzard-lodge.jpg";
-import ringRoadArt from "../assets/ring-road.jpg";
-import { platformAsset } from "../platform.ts";
+import { chapterArt } from "./chapterArt.ts";
+import { ArchiveIcon } from "./ArchiveIcon.tsx";
+import { chapterStories } from "./chapterStories.ts";
+import guide from "../assets/guide.webp";
+import mask from "../assets/mask.webp";
+import quill from "../assets/quill.webp";
 import "./campaign-map.css";
 
-function MapIcon({ name }: { name: "back" | "open" | "check" }) {
-  const paths = {
-    back: "M21 12H4m7-7-7 7 7 7",
-    open: "M3 12h17m-6-6 6 6-6 6",
-    check: "m4 13 5 5L21 6",
-  };
-  return <InkDrawing className="map-icon" viewBox="0 0 24 24" weight={2.2}><path d={paths[name]} /></InkDrawing>;
+const numerals = ["I","II","III","IV","V"];
+export const chapterNames = ["第一章","第二章","第三章","第四章","终章"];
+
+function Corners() {
+  return <span aria-hidden="true" className="foil-frame">{[0,1,2,3].map(n => <svg key={n} viewBox="0 0 40 40" fill="currentColor">
+    <path d="M0 33V0h33L21 2H2v19zm4-15V4h14L9 6zM0 36l2-3 2 3-2 3zM36 0l3 2-3 2-3-2z"/>
+  </svg>)}</span>;
 }
 
-function ChapterCover({ chapter, completed, onOpen }: {
-  chapter: CampaignChapter;
-  completed: ReadonlySet<string>;
-  onOpen?: () => void;
-}) {
-  const expanded = !onOpen;
-  const total = chapter.scenarios.length;
-  const count = chapter.scenarios.filter((scene) => completed.has(scene.id)).length;
-  const style = { viewTransitionName: `archive-${chapter.id}` };
-  const CoverText = expanded ? "div" : "span";
-  const blizzard = chapter.id === "blizzard";
-  const art = import.meta.env.MODE === "astrocade"
-    ? platformAsset(blizzard ? "blizzard-lodge" : "ring-road")
-    : blizzard ? blizzardArt : ringRoadArt;
-  const content = <>
-    <span className="chapter-cover-paper" aria-hidden="true" />
-    <span className="chapter-cover-city" aria-hidden="true">
-      <img src={art || undefined} alt="" width={1536} height={1024} loading={expanded || chapter.number === 1 ? "eager" : "lazy"} />
-    </span>
-    <CoverText className="chapter-cover-copy">
-      <span className="chapter-tab">第 {chapter.number} 章</span>
-      {expanded ? <h1 id="campaign-heading" tabIndex={-1}>{chapter.title}</h1> : <strong className="chapter-name">{chapter.title}</strong>}
-      <span className="chapter-district">{chapter.district}</span>
-      <span className="chapter-count">已结案 <strong>{count}<span> / {total}</span></strong></span>
-      <span className="chapter-progress" aria-hidden="true">
-        {chapter.scenarios.map((scene) => <i key={scene.id} data-complete={completed.has(scene.id)} />)}
-      </span>
-    </CoverText>
-  </>;
-  if (expanded) return <header className="chapter-cover chapter-cover-open" style={style}>{content}</header>;
-  return <button type="button" data-sound="map" className="chapter-cover chapter-folder" style={style} onClick={onOpen}>
-    {content}
-    <span className="chapter-open-action">打开章节 <MapIcon name="open" /></span>
-  </button>;
+function Progress({chapter,save}: {chapter: CampaignChapter; save: SaveData}) {
+  const cleared = chapter.scenarios.filter(s=>clearedForProgress(save,s.id)).length;
+  return <span className="folio-progress">
+    <span aria-hidden="true">{chapter.scenarios.map(s => <i key={s.id} data-done={clearedForProgress(save,s.id)} />)}</span>
+    <span>{cleared} / {chapter.scenarios.length}</span>
+  </span>;
 }
 
-function SnowRoute() {
-  return <svg className="snow-route-survey" viewBox="0 0 240 560" preserveAspectRatio="none" fill="none">
-    {[0, 1, 2, 3, 4, 5].map((i) => <g key={i} transform={`translate(0 ${i * 106 - 38})`}>
-      <path d="M-5 82Q30 92 67 58T137 37Q172 42 193 13T255 1M-9 91Q31 104 70 67T140 45Q176 49 200 19T255 9M-8 100Q34 113 75 75T147 53Q182 57 207 27T255 17" />
-    </g>)}
-  </svg>;
-}
-
-function CaseRoute({ chapter, save, inProgress, onOpen }: {
-  chapter: CampaignChapter;
-  save: SaveData;
-  inProgress: string | undefined;
-  onOpen: (scenario: Scenario) => void;
-}) {
-  const total = chapter.scenarios.length;
-  const route = chapter.scenarios.map((_, index) => `${index % 2 ? 69 : 31},${(index + .5) / total * 100}`).join(" ");
-  return (
-    <section className="chapter-route" aria-label={`${chapter.title}关卡路线`} style={{ "--route-count": total } as CSSProperties}>
-      <div className="route-landmarks" aria-hidden="true">
-        {chapter.id === "blizzard" ? <SnowRoute /> : <>
-          <CitySketch className="route-landmark route-landmark-first" />
-          <CitySketch className="route-landmark route-landmark-last" />
-        </>}
-      </div>
-      <svg className="route-line" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-        <polyline points={route} vectorEffect="non-scaling-stroke" />
-        <polyline className="route-line-center" points={route} vectorEffect="non-scaling-stroke" />
-      </svg>
-      <ol className="case-route-list">
-        {chapter.scenarios.map((scenario, index) => {
-          const active = scenario.id === inProgress;
-          const cleared = clearedForProgress(save, scenario.id);
-          const result = save.completed.includes(scenario.id) ? "已结案" : cleared ? "指引通关" : "";
-          return <li key={scenario.id} className="case-route-stop">
-            <button type="button" data-sound="open" className="case-ticket"
-              aria-current={active ? "step" : undefined}
-              data-state={active ? "active" : cleared ? "done" : undefined}
-              onClick={() => onOpen(scenario)}>
-              <span className="case-ticket-ink" aria-hidden="true" />
-              <span className="case-ticket-art"><CaseSketch motif={campaign.indexOf(scenario) + 1} /></span>
-              <span className="case-ticket-info">
-                <span className="case-ticket-id">{chapter.number}-{index + 1}</span>
-                <strong>{scenario.title}</strong>
-                {cleared && <span className="case-ticket-status case-ticket-cleared"><MapIcon name="check" />{result}</span>}
-                {active && <span className="case-ticket-status">调查中</span>}
-              </span>
-            </button>
-          </li>;
-        })}
-      </ol>
-    </section>
-  );
-}
-
-export function CampaignMap({ save, continueMatch, chapter, onChapter, onContinue, onOpen, onCustom }: {
+interface MapProps {
   save: SaveData;
   continueMatch: GameState | null;
   chapter: CampaignChapter | null;
@@ -117,40 +36,104 @@ export function CampaignMap({ save, continueMatch, chapter, onChapter, onContinu
   onContinue: () => void;
   onOpen: (scenario: Scenario) => void;
   onCustom: () => void;
-}) {
-  const completed = new Set([...save.completed, ...(save.assistedClears ?? [])]);
-  const tutorialCleared = clearedForProgress(save, tutorial.id);
-  if (chapter) return <main className="shell-width campaign-shell chapter-page" aria-labelledby="campaign-heading">
-    <div className="chapter-toolbar">
-      <button className="chapter-back" type="button" data-sound="close" onClick={() => onChapter(null)}><MapIcon name="back" />章节索引</button>
-      {continueMatch && chapter.scenarios.some((scene) => scene.id === continueMatch.scenario.id) ?
-        <button className="btn go campaign-resume" type="button" onClick={onContinue}>继续本局 <MapIcon name="open" /></button> : null}
+  onStory: (ending: boolean) => void;
+}
+
+function ChapterPage({chapter, save, onChapter, continueMatch, onOpen, onContinue, onStory}: MapProps & {chapter: CampaignChapter}) {
+  const story = chapterStories[chapter.id]!;
+  const ending = clearedForProgress(save,chapter.scenarios.at(-1)!.id);
+  const index = chapter.number - 1;
+  const current = continueMatch?.scenario.id;
+  return <main className="shell-width chapter-page" aria-labelledby="campaign-heading"
+    onKeyDown={e => { if (e.key === "Escape") onChapter(null); }}>
+    <nav className="archive-tools">
+      <button data-sound="close" onClick={()=>onChapter(null)}><ArchiveIcon name="back"/>章节索引</button>
+      <div>{chapters.map((ch,i) => <button key={ch.id} aria-label={ch.title} title={ch.title} aria-current={ch === chapter ? "page" : undefined} onClick={()=>onChapter(ch.id)}>{numerals[i]}</button>)}</div>
+    </nav>
+    <div className="open-folio">
+      <section className="spread-cover" style={{viewTransitionName: "cover-"+chapter.id}}>
+        <img src={chapterArt(chapter)} alt="" />
+        <Corners/>
+        <div>
+          <span className="foil-label">{chapterNames[index]}</span>
+          <h1 id="campaign-heading" tabIndex={-1}>{chapter.title}</h1>
+          <span className="folio-place"><ArchiveIcon name="place"/>{chapter.district}</span>
+          <p>{story.intro[0]}</p>
+          <div className="story-controls">
+            <button onClick={()=>onStory(false)}><ArchiveIcon name="play"/>章节序幕</button>
+            {ending && <button onClick={()=>onStory(true)}><ArchiveIcon name="play"/>尾声</button>}
+          </div>
+        </div>
+      </section>
+      <section className="files-list">
+        <header><h2>案件目录</h2><Progress chapter={chapter} save={save}/></header>
+        <ol>{chapter.scenarios.map((scene,i)=>{
+          const active = current === scene.id;
+          const done = clearedForProgress(save,scene.id);
+          return <li key={scene.id}>
+            <button className="case-ticket" data-sound="open" data-done={done} aria-current={active ? "step" : undefined} onClick={()=>active ? onContinue() : onOpen(scene)}>
+              <span className="ticket-no">{String(i+1).padStart(2,"0")}</span>
+              <span className="ticket-text"><strong>{scene.title}</strong><small>{scene.subtitle}</small></span>
+              {active ? <span className="ticket-resume">继续本局</span> : done ? <span className="ticket-solved">{save.completed.includes(scene.id) ? "已结案" : "指引通关"}</span> :
+                <span className="ticket-size">{scene.players.length} 席</span>}
+              <ArchiveIcon name="right"/>
+            </button>
+            {active && <button className="ticket-new" data-sound="open" onClick={()=>onOpen(scene)}>新开一局</button>}
+          </li>;
+        })}</ol>
+        <footer>{ending ? <button onClick={()=>onStory(true)}>重温尾声 <ArchiveIcon name="arrow"/></button> : <small>完成第八案，解锁章节尾声</small>}
+          {chapters[index+1] && <button onClick={()=>onChapter(chapters[index+1]!.id)}>下一章 <ArchiveIcon name="arrow"/></button>}
+        </footer>
+      </section>
     </div>
-    <ChapterCover chapter={chapter} completed={completed} />
-    <CaseRoute chapter={chapter} save={save} inProgress={continueMatch?.scenario.id} onOpen={onOpen} />
   </main>;
+}
 
-  return <main className="shell-width campaign-shell campaign-index" aria-labelledby="campaign-heading">
-    <header className="campaign-index-head">
-      <h1 id="campaign-heading" tabIndex={-1}>案件索引</h1>
-      {continueMatch ? <button className="btn go campaign-resume" type="button" onClick={onContinue}>继续本局 <MapIcon name="open" /></button> : null}
+export function CampaignMap(props: MapProps) {
+  const { save, continueMatch, chapter, onChapter, onContinue, onOpen, onCustom } = props;
+  if (chapter) return <ChapterPage {...props} chapter={chapter}/>;
+  const solves = campaign.filter(item=>clearedForProgress(save,item.id)).length;
+  const modes = [
+    { title: "新手教学", text: clearedForProgress(save,tutorial.id) ? "重温问询和处刑" : "学习问询与推理", art: guide, open: ()=>onOpen(tutorial) },
+    { title: "十六人夜局", text: "随机名册 · 自由推演", art: mask, open: ()=>onOpen(createSkirmish(freshSeed())) },
+    { title: "自制关卡", text: "编排你的专属案件", art: quill, open: onCustom },
+  ];
+  return <main className="shell-width campaign-index" aria-labelledby="campaign-heading">
+    <div className="archive-lights" aria-hidden="true">
+      {Array.from({length: 24}, (_, i) => <i key={i} style={{
+        left: (5 + i * 37 % 91) + "%", bottom: (i * 23 % 63) + "%",
+        animationDelay: -(i * .61) + "s", animationDuration: (5 + i % 5) + "s",
+      }}/>)}
+    </div>
+    <header className="archive-heading">
+      <div>
+        <span className="archive-en" aria-hidden="true">CASE ARCHIVES</span>
+        <h1 id="campaign-heading" tabIndex={-1}>案件索引</h1>
+        <div className="archive-count"><ArchiveIcon name="folder"/>主线进度 <b>{solves}</b> / {campaign.length}</div>
+      </div>
+      {continueMatch && <button className="archive-resume" onClick={onContinue}><ArchiveIcon name="play"/><span>继续本局<small>{continueMatch.scenario.title}</small></span></button>}
     </header>
-    <button className="campaign-shortcut full-table" type="button" data-sound="open" onClick={() => onOpen(createSkirmish(freshSeed()))}>
-      <CaseSketch motif="free" /><span><strong>十六人夜局</strong><small>随机名册 · 同职可重叠</small></span><MapIcon name="open" />
-    </button>
     <ol className="chapter-index-list" aria-label="主线章节">
-      {chapters.map((item) => <li key={item.id}><ChapterCover chapter={item} completed={completed} onOpen={() => onChapter(item.id)} /></li>)}
+      {chapters.map((item,i) => <li key={item.id}>
+        <button className="chapter-folder" type="button" data-sound="map" style={{ viewTransitionName: "cover-"+item.id }} onClick={()=>onChapter(item.id)}>
+          <img src={chapterArt(item)} alt="" />
+          <Corners/>
+          <span className="folio-number">{numerals[i]}</span>
+          {item.scenarios.every(scene => clearedForProgress(save,scene.id)) && (
+            <span className="completed-volume" aria-label="已结案"><ArchiveIcon name="check"/></span>
+          )}
+          <span className="cover-copy">
+            <span className="foil-label">{chapterNames[i]}</span>
+            <strong>{item.title}</strong>
+            <Progress chapter={item} save={save}/>
+          </span>
+        </button>
+      </li>)}
     </ol>
-    <div className="campaign-shortcuts">
-
-      <button className="campaign-shortcut" type="button" data-sound="open" onClick={() => onOpen(tutorial)}>
-        <CaseSketch motif={0} /><span><strong>教学</strong><small>{save.tutorialDone ? "已通关" : tutorialCleared ? "指引通关" : "熟悉问询和处刑"}</small></span>
-        <MapIcon name={tutorialCleared ? "check" : "open"} />
-      </button>
-      <button className="campaign-shortcut" type="button" data-sound="open" onClick={onCustom}>
-        <CaseSketch motif="free" /><span><strong>自制关卡</strong><small>编辑角色名册</small></span>
-        <MapIcon name="open" />
-      </button>
+    <div className="mode-row">
+      {modes.map(mode=><button key={mode.title} className="archive-mode" data-sound="open" onClick={mode.open}>
+        <img src={mode.art} alt=""/><span><strong>{mode.title}</strong><small>{mode.text}</small></span><ArchiveIcon name="right"/>
+      </button>)}
     </div>
   </main>;
 }

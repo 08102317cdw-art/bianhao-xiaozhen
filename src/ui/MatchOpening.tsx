@@ -23,6 +23,7 @@ function OpeningDialog({ className, titleId, onSkip, children }: {
   useLayoutEffect(() => {
     const dialog = ref.current;
     dialog?.showModal();
+    dialog?.querySelector<HTMLButtonElement>(".dawn-confirm")?.focus({preventScroll:true});
     return () => dialog?.close();
   }, []);
   return <dialog
@@ -53,6 +54,13 @@ export function CardDeal({ board, seats, onSkip }: {
   }, [board, seats]);
   return (
     <OpeningDialog titleId={titleId} className="deal-scene" onSkip={onSkip}>
+      <svg viewBox="-153 -153 306 306" aria-hidden="true" className="deal-dial">
+        <circle r="151"/><circle r="144"/><circle r="123"/>
+        <circle r="137" pathLength="120" strokeDasharray=".16 .84" strokeWidth="8"/>
+        {Array.from({length:12},(_,i)=><g key={i} transform={`rotate(${30*i})`}>
+          <path d="M0-149 4-140 0-131-4-140ZM0-121V-87M-7-121 0-91 7-121"/>
+        </g>)}
+      </svg>
       <h2 id={titleId} className="deal-title">洗牌入座</h2>
       <div className="deal-cards" aria-hidden="true">
         {targets.map(({ seat, rect }, index) => {
@@ -85,7 +93,8 @@ export function CardDeal({ board, seats, onSkip }: {
   );
 }
 
-export function DawnNotice({ audio, board, houses, night, notice, identity, progress, endReason, onConfirm }: {
+export function DawnNotice({ scenarioId, audio, board, houses, night, notice, identity, progress, endReason, onConfirm }: {
+  scenarioId: string;
   audio: TownAudio;
   board: RefObject<HTMLDivElement | null>;
   houses: Address[];
@@ -110,14 +119,14 @@ export function DawnNotice({ audio, board, houses, night, notice, identity, prog
     element.style.setProperty("--death-scale", String(Math.min(origin.width / target.width, origin.height / target.height)));
   }, [board, notice]);
   return (
-    <OpeningDialog className="dawn-notice" titleId={titleId}>
+    <OpeningDialog className="dawn-notice" titleId={titleId} onSkip={onConfirm}>
       <div className="dawn-notice-body">
         <header>
-          <p>第 {night} 夜{progress ? ` · ${progress}` : ""}</p>
+          <p><span>第 {night} 夜</span>{progress && <span>{progress}</span>}</p>
           <h2 id={titleId}>{notice ? "死亡公布" : "平安夜"}</h2>
         </header>
-        <StreetPlayback audio={audio} houses={houses} frames={frames}/>
-        {notice ? <>
+        <StreetPlayback scenarioId={scenarioId} audio={audio} houses={houses} frames={frames}/>
+        {notice ? <div className="dawn-identity">
           <div className="death-card-anchor" ref={anchor} aria-hidden="true">
             <div className="death-card-travel">
               <div className="death-card-flip">
@@ -129,7 +138,7 @@ export function DawnNotice({ audio, board, houses, night, notice, identity, prog
           <div className="dawn-notice-paper">
             {identity?.role && identity.role !== "unknown" ? <p className="death-role">真实身份 · {identity.label}</p> : identity?.role === "unknown" ? <p className="death-role">公开身份已被抹去。</p> : null}
           </div>
-        </> : null}
+        </div> : null}
         {endReason ? <p className="dawn-end">{endReason}</p> : null}
         <button type="button" data-sound="manual" className="btn go dawn-confirm" onClick={onConfirm} autoFocus>确认</button>
       </div>

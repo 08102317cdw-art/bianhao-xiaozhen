@@ -14,7 +14,7 @@ interface Tagged {
 }
 
 export function ironFacts(state: GameState): Fact[] {
-  const facts: Fact[] = [];
+  const facts: Fact[] = [...(state.investigations ?? [])];
   for (const death of state.deaths) {
     if (death.night == null) {
       if (death.role) {
@@ -86,7 +86,7 @@ export function findConflicts(bundles: Bundle[], nameOf: (id: string) => string,
   const items: ConflictItem[] = [];
   const seen = new Set<string>();
 
-  const clash = (a: Tagged, b: Tagged, reason: string) => {
+  const clash = (a: Pick<Tagged, "bundle">, b: Pick<Tagged, "bundle">, reason: string) => {
     const pair = [a.bundle.id, b.bundle.id].sort().join("~");
     const key = `${pair}|${reason}`;
     if (seen.has(key)) return;
@@ -213,6 +213,26 @@ export function findConflicts(bundles: Bundle[], nameOf: (id: string) => string,
     },
     clash,
   );
+
+  // 点名人数只约束真实阵营。逐份口供与铁证合并，不能把不同证人的猜测拼成定论。
+  for (const item of tagged) {
+    const count = item.fact;
+    if (count.k !== "evilCount") continue;
+    for (const bundle of bundles) {
+      if (bundle === item.bundle) continue;
+      const evil = new Set<string>();
+      const others = new Set<string>();
+      for (const fact of [...item.bundle.facts, ...bundle.facts]) {
+        if (fact.k !== "role" && fact.k !== "trueFaction") continue;
+        if (!count.seats.includes(fact.who)) continue;
+        const faction = fact.k === "role" ? factionOfRole(fact.role) : fact.faction;
+        (faction === "evil" ? evil : others).add(fact.who);
+      }
+      if (evil.size > count.total || others.size > count.seats.length - count.total) {
+        clash(item, { bundle }, `第${count.night}夜，真实阵营与钟楼点名人数不符。`);
+      }
+    }
+  }
 
   const dead = tagged.filter((t) => t.fact.k === "dead");
   const alive = tagged.filter((t) => t.fact.k === "alive");

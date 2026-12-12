@@ -112,28 +112,13 @@
 }
 .rcard-emblem {
   grid-row: 2;
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: min(100%, calc(var(--card-icon, 42px) + 7px));
-  min-width: 0;
+  width: min(var(--card-icon, 42px), 100%);
+  box-shadow: 0 0 0 1px var(--tile-frame), 0 1px 3px #24150033;
+  overflow: hidden;
+  border-radius: 2px;
+  pointer-events: none;
 }
-.rcard-emblem::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 12% 6%;
-  border: 1px solid var(--tile-frame);
-  border-radius: 16% 23% 12% 27%;
-  transform: rotate(-5deg);
-}
-.rcard.unknown .rcard-emblem::before { border-style: dashed; }
-.rcard .role-glyph {
-  width: var(--card-icon, 42px);
-  height: var(--card-icon, 42px);
-  max-width: 100%;
-  margin-inline: auto;
-}
+.rcard .role-portrait { margin: auto; }
 .rcard-seal {
   position: absolute;
   bottom: var(--card-seal-offset, 6px);
@@ -203,4 +188,60 @@
   transform: rotate(66deg);
   background: inherit;
   box-shadow: inherit;
+}
+
+/* The briefing displays identity photographs, mounted above faction captions. */
+.briefing-roster .briefing-role-cards {
+  --card-width: 82px;
+  --card-height: 100px;
+  gap: 8px;
+}
+.briefing-roster .briefing-role .rcard {
+  --card-inset: 2px;
+  --card-radius: 3px;
+  --card-gap: 0;
+  --card-pad: 3px;
+  --card-seal: 4px;
+  --card-seal-offset: 5px;
+  height: 100%;
+  grid-template-rows: auto 1fr;
+  color: var(--tile-ink);
+  border-color: var(--tile-stamp);
+  background: linear-gradient(150deg,#f5e7c834,#927c5618),var(--tile-paper);
+  box-shadow: 0 2px 4px #30220c36, inset 0 0 0 1px #fcf7e55c;
+}
+.briefing-role .rcard-emblem {
+  width:100%;
+  grid-row:1;
+  border-radius:1px;
+  box-shadow: 0 1px 0 var(--tile-stamp);
+}
+.briefing-role .rcard-title {
+  grid-row:2;
+  white-space:normal;
+  font-size:.82rem;
+  line-height:1.2;
+  font-weight:800;
+  padding: 4px 1px 3px;
+}
+.briefing-role .rcard-seal { top:6px; right:6px; box-shadow:0 0 0 1px #f3dd9d; }
+.briefing-role .rcard-rim::before, .briefing-role .rcard-rim::after { display:none; }
+.briefing-role[data-peeking="true"] .rcard { box-shadow: 0 3px 12px #43281038; }
+@media (max-width:500px) {
+  .briefing-roster .briefing-role-cards { --card-width:clamp(60px,18.5vw,77px); --card-height:80px; gap:6px; }
+  .briefing-role .rcard-title { font-size:.75rem; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .briefing-role .rcard { transition:transform .18s ease, box-shadow .18s ease; }
+  .briefing-role .role-portrait { transition:transform .28s ease; }
+  .briefing-role:is(:hover,:focus-visible) .rcard { transform:translateY(-2px); box-shadow:0 4px 8px #261c0f44; }
+  .briefing-role:is(:hover,:focus-visible) .role-portrait { transform:scale(1.05); }
+}
+.briefing-roster .briefing-group { display:flex; flex-wrap:wrap; gap:8px 14px; }
+.briefing-roster .briefing-group-title { flex-basis:100%; margin:0; align-items:center; }
+.briefing-roster .briefing-group-title::after { content:""; flex:1; height:1px; background:#92734155; }
+.briefing-roster .briefing-subgroup { max-width:100%; }
+.briefing-roster .briefing-subgroup small { display:block; margin:0 0 5px; color:#5f533f; }
+@media (min-width:501px) {
+  .briefing-roster .briefing-role-cards { --card-width:78px; gap:7px; }
 }

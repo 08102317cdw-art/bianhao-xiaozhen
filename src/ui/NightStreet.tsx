@@ -130,6 +130,34 @@ function paint(ctx: CanvasRenderingContext2D, t: number, snow: boolean, attack: 
     ctx.save();ctx.translate(150+i*118+wind*(5-i),147+i*9);ctx.scale(115,6+i*2);
     ctx.fillStyle=fog;ctx.fillRect(-1,-1,2,2);ctx.restore();
   }
+  // Rain catches the amber reflections of the lamps. On the ridge, a cable car
+  // instead crosses the pass with a lagging, pendular sway.
+  if (snow) {
+    ctx.save();
+    ctx.strokeStyle="#162933";ctx.lineWidth=1.3;
+    ctx.beginPath();ctx.moveTo(-12,6);ctx.quadraticCurveTo(280,129,658,-29);ctx.stroke();
+    const u=.17+wind*.03;
+    const x=-12*(1-u)**2+560*u*(1-u)+658*u*u;
+    const y=6*(1-u)**2+258*u*(1-u)-29*u*u;
+    ctx.translate(x,y);
+    ctx.rotate(.055*Math.sin(wind*5));
+    line("#152831",1.4,0,0,0,8);
+    rect("#233c42",-13,7,26,15);
+    rect("#303939",-11,10,22,10);
+    for(let i=0;i<3;i++)rect("#fab56e",-10+7*i,10,5,6);
+    line("#becdc3",1.3,-12,7,12,7);
+    ctx.restore();
+  } else {
+    for (let i=0;i<48;i++) {
+      const x=204+noise(40+i)*85, y=173+noise(20+i)*129;
+      line("#edc98147",1.1,x,y,x+noise(i)*17,y);
+    }
+    for(let i=0;i<9;i++) {
+      const age=(wind*.82+noise(99+i))%1;
+      ctx.strokeStyle=`rgba(178,201,189,${.45*(1-age)})`;ctx.lineWidth=.8;
+      ctx.beginPath();ctx.ellipse(16+noise(i)*435,200+noise(82+i)*110,1+age*16,1+age*3,0,0,Math.PI*2);ctx.stroke();
+    }
+  }
   ctx.restore();
   ctx.save();ctx.translate(-push*9,push*2);
   // 门廊的背光从门缝中投出；夜袭时沿同一铰链合门。
@@ -165,12 +193,12 @@ function paint(ctx: CanvasRenderingContext2D, t: number, snow: boolean, attack: 
   shape("#ffd692",-7,16,7,16,5,32,-5,32);
   line("#383b34",1.6,0,16,0,32);line("#222e30",3,-6,33,6,33);
   ctx.restore();ctx.restore();
-  for(let i=0;i<(snow?78:16);i++){
+  for(let i=0;i<(snow?113:74);i++){
     const z=.35+noise(700+i)*.75;
-    const x=((noise(800+i)*W+wind*z*(snow?32:8))%(W+14))-7;
-    const y=(noise(900+i)*H+wind*z*(snow?43:-3)+H)%(H+5);
+    const x=((noise(800+i)*W+wind*z*(snow?41:-62))%(W+14))-7;
+    const y=(noise(900+i)*H+wind*z*(snow?48:336)+H)%(H+5);
     if(snow) line("#e5ede4aa",z*1.65,x,y,x+z*2,y+z*3.6);
-    else if(y>102) rect("#d8cba588",x,y,z*1.7,z);
+    else line("#d2e2da55",.74*z,x,y,x-z*1.7,y+z*9);
   }
   const vignette=ctx.createRadialGradient(295,147,75,315,142,376);
   vignette.addColorStop(0,"transparent");vignette.addColorStop(1,"#09131dc4");

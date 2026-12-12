@@ -1,4 +1,8 @@
-export type Sting = "correct" | "celebrate" | "miss";
+export type Sting = "correct" | "celebrate" | "miss" | "insight" | "overture" | "coda";
+
+export function isSting(cue: string): cue is Sting {
+  return Object.hasOwn(stings, cue);
+}
 
 interface Tone {
   at: number;
@@ -10,6 +14,39 @@ interface Tone {
 }
 
 const stings: Record<Sting, { level: number; noise: boolean; notes: Tone[] }> = {
+  insight: {
+    level: .64,
+    noise: true,
+    notes: [
+      { at: 0, freq: 293.66, dur: .34, gain: .16, type: "triangle", pan: -.19 },
+      { at: .081, freq: 440, dur: .59, gain: .19, type: "sine", pan: .17 },
+      { at: .154, freq: 659.26, dur: .79, gain: .14, type: "sine" },
+      { at: .158, freq: 1319, dur: .28, gain: .042, type: "sine" },
+    ],
+  },
+  overture: {
+    level: .71,
+    noise: false,
+    notes: [
+      { at: 0, freq: 73.42, dur: 2.2, gain: .27, type: "sine" },
+      { at: .01, freq: 146.83, dur: 1.42, gain: .14, type: "triangle" },
+      { at: .063, freq: 220, dur: 1.9, gain: .15, type: "sine", pan: -.32 },
+      { at: .13, freq: 293.66, dur: 1.74, gain: .13, type: "triangle", pan: .32 },
+      { at: .38, freq: 329.63, dur: 1.69, gain: .083, type: "sine" },
+    ],
+  },
+  coda: {
+    level: .63,
+    noise: false,
+    notes: [
+      { at: 0, freq: 146.83, dur: 2.5, gain: .22, type: "triangle" },
+      { at: .045, freq: 220, dur: 2.18, gain: .17, type: "sine", pan: -.34 },
+      { at: .16, freq: 293.66, dur: 2.26, gain: .13, type: "sine", pan: .28 },
+      { at: .32, freq: 369.99, dur: 1.96, gain: .12, type: "triangle" },
+      { at: .58, freq: 587.33, dur: 1.87, gain: .15, type: "sine", pan: -.14 },
+      { at: .587, freq: 588.48, dur: 1.91, gain: .08, type: "sine", pan: .14 },
+    ],
+  },
   correct: {
     level: 0.78,
     noise: true,
@@ -38,13 +75,14 @@ const stings: Record<Sting, { level: number; noise: boolean; notes: Tone[] }> = 
   },
 };
 
-export function playSting(sting: Sting, context: AudioContext, destination: AudioNode, when = context.currentTime): number {
+export function playSting(sting: Sting, context: AudioContext, destination: AudioNode, when = context.currentTime, semitones = 0): number {
   const score = stings[sting];
   const master = context.createGain();
   master.gain.value = score.level;
   master.connect(destination);
   let started = 0;
-  for (const note of score.notes) started += voice(context, master, when, note);
+  const ratio = 2 ** (semitones / 12);
+  for (const note of score.notes) started += voice(context, master, when, { ...note, freq: note.freq * ratio });
   if (score.noise) started += tick(context, master, when);
   return started;
 }

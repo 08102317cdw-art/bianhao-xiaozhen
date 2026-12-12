@@ -111,7 +111,7 @@ describe("sound levels", () => {
       setItem: (_key: string, value: string) => { saved = value; },
     });
     expect(readSoundPreference()).toEqual({ music: 0, effects: 0 });
-    const levels = { music: 25, effects: 80 };
+    const levels = { music: 25, effects: 80, nightShow: false };
     writeSoundPreference(levels);
     expect(readSoundPreference()).toEqual(levels);
     saved = "on";
@@ -220,5 +220,91 @@ describe("sound levels", () => {
     const before = graph.starts.length;
     quiet.play("celebrate");
     expect(graph.starts.length).toBe(before);
+  });
+});
+
+describe("chapter score", () => {
+  function recordings(unavailable?: string) {
+    const starts: { url: string; at: number; offset: number; loop: boolean }[] = [];
+    let now = 0;
+    class RecordingContext {
+      state = "running";
+      get currentTime() { return now; }
+      destination = {};
+      createGain() {
+        const gain = {
+          value: 0,
+          cancelScheduledValues: () => {},
+          setValueAtTime: (value: number) => { gain.value = value; },
+          linearRampToValueAtTime: (value: number) => { gain.value = value; },
+        };
+        return { gain, connect: () => {}, disconnect: () => {} };
+      }
+      createBufferSource() {
+        return {
+          buffer: { url: "" },
+          loop: false,
+          connect: (node: GainNode) => node,
+          disconnect: () => {},
+          start(at: number, offset: number) {
+            starts.push({ url: this.buffer.url, at, offset, loop: this.loop });
+          },
+          stop: () => {},
+        };
+      }
+      decodeAudioData(url: string) {
+        return Promise.resolve({ url, duration: 45 });
+      }
+    }
+    vi.stubGlobal("window", { AudioContext: RecordingContext });
+    vi.stubGlobal("AudioContext", RecordingContext);
+    vi.stubGlobal("document", { hidden: false });
+    const fetch = vi.fn(async (url: string) => ({
+      ok: !unavailable || !url.includes(unavailable), status: 404, arrayBuffer: async () => url,
+    }));
+    vi.stubGlobal("fetch", fetch);
+    const mixer = new TownAudio({ music: 100, effects: 0 });
+    return { starts, mixer, fetch, at: (time: number) => { now = time; } };
+  }
+
+  it("keeps the phrase over a night transition and doesn't fetch unrelated scores", async () => {
+    const { starts, fetch, mixer, at } = recordings();
+    mixer.setChapter("harbor");
+    mixer.activate();
+    await vi.waitFor(() => expect(starts).toHaveLength(1));
+    expect(starts[0].url).toContain("score-harbor");
+    expect(starts[0].loop).toBe(true);
+    expect(mixer.chapterTitle).toBe("潮汐电报");
+    expect(fetch).toHaveBeenCalledTimes(1);
+    at(4);
+    mixer.setScene("match");
+    at(57);
+    mixer.setScene("night");
+    await vi.waitFor(() => expect(starts).toHaveLength(2));
+    expect(starts[1].url).toContain("night-stakeout");
+    at(60);
+    mixer.setScene("match");
+    await vi.waitFor(() => expect(starts).toHaveLength(3));
+    expect(starts[2]).toMatchObject({ url: starts[0].url, at: 60, offset: 12 });
+    mixer.setScene("win");
+    await vi.waitFor(() => expect(starts[3]?.loop).toBe(false));
+  });
+
+  it("keeps the latest selection through rapid clicks and silently falls back when a file fails", async () => {
+    const { starts, mixer } = recordings("score-express");
+    mixer.activate();
+    mixer.setChapter("blizzard");
+    mixer.setChapter("clocktower");
+    await vi.waitFor(() => expect(starts).toHaveLength(1));
+    expect(starts[0].url).toContain("score-clocktower");
+    mixer.setVolumes({ music: 0, effects: 0 });
+    mixer.setChapter("express");
+    mixer.setScene("match");
+    expect(starts).toHaveLength(1);
+    mixer.setVolumes({ music: 50, effects: 0 });
+    await vi.waitFor(() => expect(starts[1]?.url).toContain("cross-examination"));
+    mixer.setChapter(null);
+    mixer.setScene("town");
+    await vi.waitFor(() => expect(starts[2]?.url).toContain("case-files"));
   });
 });

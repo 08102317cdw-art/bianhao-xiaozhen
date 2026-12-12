@@ -9,6 +9,7 @@ const NEUTRAL: RoleId[] = ["hunter", "veteran", "bounty", "scrambler", "scapegoa
 const EXTRA_EVIL: RoleId[] = ["mafioso", "janitor", "consigliere", "consort", "disguiser", "lookout"];
 
 export interface CustomCaseDraft {
+  investigation?: Scenario["investigation"];
   title: string;
   seed: string;
   inquiries: number;
@@ -40,13 +41,13 @@ export function createCustomCase(draft: CustomCaseDraft): Scenario {
   const seed = draft.seed ? Number(draft.seed) : freshSeed();
   const roles = shuffle(mulberry32(seed), draft.roles);
   const scenario = buildCase({
-    id: `custom-${seed}-${draft.inquiries}-${draft.roles.join("-")}`,
+    id: `custom-${draft.investigation ? draft.investigation + "-" : ""}${seed}-${draft.inquiries}-${draft.roles.join("-")}`,
     seed,
     title: draft.title.trim() || "自制案件",
     roles,
     inquiries: draft.inquiries,
   });
-  return { ...scenario, dealMode: draft.seed ? "seeded" : "random", subtitle: draft.seed ? scenario.subtitle : `随机开局 · 每日问询 ${draft.inquiries} 次` };
+  return { ...scenario, investigation: draft.investigation, dealMode: draft.seed ? "seeded" : "random", subtitle: draft.seed ? scenario.subtitle : `随机开局 · 每日问询 ${draft.inquiries} 次` };
 }
 
 export function createSkirmish(seed: number): Scenario {

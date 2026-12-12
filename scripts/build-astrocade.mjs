@@ -33,9 +33,9 @@ await writeFile(resolve(outDir, "game_config.json"), "{}\n");
 await writeFile(resolve(outDir, "asset_map.json"), await readFile(new URL("./astrocade-assets.json", import.meta.url)));
 await writeFile(resolve(outDir, "README.md"), `# 奇案小镇
 
-原创中文单人推理游戏，包含教学、环线疑案和暴雪山庄。调查死亡通报，
+原创中文单人推理游戏，包含教学和五章四十案。调查死亡通报，
 上门问询并回看夜间足迹，从真假交错的口供中找出黑手党。
 
 平台从 index.html 加载页面，由 game.js 注册游玩入口。asset_map.json
-登记两章插图和音频，游戏进度通过 Astrocade 的玩家存档接口保存。
+保留平台素材索引，五章新插画、肖像和配乐随构建打包。游戏进度通过 Astrocade 的玩家存档接口保存。
 `);

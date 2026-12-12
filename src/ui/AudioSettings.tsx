@@ -46,6 +46,13 @@ export function AudioSettings({ audio, volumes, onChange }: { audio: TownAudio; 
       </label>
       <label className="preference-line">角色配音<input type="checkbox" checked={volumes.voice !== false} onChange={e => onChange({ ...volumes, voice: e.target.checked })}/></label>
       <label className="preference-line">问询时自动播放演出<input type="checkbox" checked={volumes.inquiryShow !== false} onChange={e => onChange({ ...volumes, inquiryShow: e.target.checked })}/></label>
+      <label className="preference-line">播放发牌与夜间过场<input type="checkbox" checked={volumes.nightShow !== false} onChange={e => onChange({ ...volumes, nightShow: e.target.checked })}/></label>
+      {audio.chapterTitle && <div style={{ display: "flex", alignItems: "center", gap: ".6em", fontSize: ".88em" }}>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+          <circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/><path d="M5 12a7 7 0 0 1 7-7m7 7a7 7 0 0 1-7 7"/>
+        </svg>
+        <span>章节配乐</span> <strong>{audio.chapterTitle}</strong>
+      </div>}
       <VolumeSlider label="背景音乐" value={volumes.music} onChange={(music) => onChange({ ...volumes, music })} />
       <VolumeSlider label="音效与配音" value={volumes.effects} onChange={(effects) => onChange({ ...volumes, effects })} />
       <fieldset className="cast-audition"><legend>同一句口供，听听不同的人</legend>

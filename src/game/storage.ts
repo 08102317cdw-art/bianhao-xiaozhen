@@ -1,3 +1,4 @@
+import { investigations } from "./investigation.ts";
 import { memberRole, normalizeKillerScenario } from "./killer.ts";
 import { gameStorage } from "../platform.ts";
 import { reissueDisguise } from "./night.ts";
@@ -178,6 +179,7 @@ function upgradeHonorableClaims(game: GameState): GameState {
 
 function isCustomCase(value: CustomCaseDraft | undefined): value is CustomCaseDraft {
   return !!value && typeof value.title === "string" && typeof value.seed === "string"
+    && (value.investigation === undefined || Object.hasOwn(investigations, value.investigation))
     && Number.isInteger(value.inquiries) && Array.isArray(value.roles)
     && value.roles.length >= customCaseLimits.min && value.roles.length <= customCaseLimits.max
     && value.roles.every((role) => ROLE_ORDER.includes(role));

@@ -12,7 +12,7 @@ declare global {
 let root: Root | undefined;
 let currentRun = 0;
 
-// 两章单人推理共用网页入口的界面和游戏引擎。
+// 五章单人推理共用网页入口的界面和游戏引擎。
 async function run(mode: "play" | "edit") {
   const run = ++currentRun;
   const target = document.getElementById("root");

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { factionLabel } from "../game/roles.ts";
 import type { Faction, RoleId } from "../game/types.ts";
 import { InkDrawing } from "./SketchArt.tsx";
+import { RolePortrait } from "./RolePortrait.tsx";
 import "./glyphs.css";
 
 const GLYPHS: Record<RoleId | "unknown", ReactNode> = {
@@ -180,7 +181,7 @@ export function RoleCard({
       {dead ? <span className="xmark" aria-hidden="true" /> : null}
       {knownFaction && label ? <span className="rcard-title">{label}</span> : null}
       <span className="rcard-emblem" aria-hidden="true">
-        <RoleGlyph role={knownFaction ? role : "unknown"} light={!knownFaction} />
+        <RolePortrait role={knownFaction ? role : "unknown"} />
       </span>
       {seat ? <span className="rcard-seat">{seat}号</span> : null}
     </span>

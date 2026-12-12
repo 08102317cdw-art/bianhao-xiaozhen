@@ -1,0 +1,9 @@
+.role-portrait {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  background-image: url("../assets/portraits.webp");
+  background-size: 600% 500%;
+  background-repeat: no-repeat;
+  background-color: #0a292b;
+}

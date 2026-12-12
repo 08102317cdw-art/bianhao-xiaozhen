@@ -56,10 +56,14 @@ export type DeathCause = "night-kill" | "hunter" | "veteran" | "bodyguard" | "ex
 
 export type KillOutcome = "stopped" | "none" | "died";
 
-export type Fact =
+export type InvestigationFact =
   | { k: "doorCount"; night: number; house: string; total: number }
-  | { k: "visited"; night: number; who: string; to: string }
   | { k: "visits"; night: number; who: string; tos: string[] }
+  | { k: "evilCount"; night: number; seats: string[]; total: number };
+
+export type Fact =
+  | InvestigationFact
+  | { k: "visited"; night: number; who: string; to: string }
   | { k: "watch"; night: number; watcher: string; house: string; visitors: string[] }
   | { k: "sighting"; night: number; watcher: string; house: string; visitor?: string }
   | { k: "swap"; night: number; a: string; b: string }
@@ -141,6 +145,7 @@ export interface TutorialStep {
 }
 
 export interface Scenario {
+  investigation?: "harbor" | "express" | "clocktower";
   dealMode?: "random" | "seeded";
   id: string;
   mode: "tutorial" | "campaign" | "skirmish";
@@ -226,6 +231,7 @@ export interface GameState {
   killerId?: string | null;
   players: PlayerState[];
   archives: NightArchive[];
+  investigations?: InvestigationFact[];
   truth: Record<string, Statement[]>;
   spoken: Record<string, Statement[]>;
   deaths: DeathRecord[];

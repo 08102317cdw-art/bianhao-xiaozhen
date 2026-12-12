@@ -18,7 +18,7 @@ describe("十六人同职局", () => {
       for (const role of deck.filter((r, i) => deck.indexOf(r) < i)) duplicates.add(factionOfRole(role));
     }
     expect(duplicates).toEqual(new Set(["town", "neutral", "evil"]));
-    expect(campaign.filter(s => s.players.length === 16)).toHaveLength(14);
+    expect(campaign.filter(s => s.players.length === 16)).toHaveLength(29);
   });
 
   it("两名铃匠互相计数；被拦的袭击者不会取消两名接应人的约定", () => {

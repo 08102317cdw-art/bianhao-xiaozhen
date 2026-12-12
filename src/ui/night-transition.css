@@ -1,5 +1,8 @@
 .night-scene {
-  --scene-accent: #eabd83;
+  --scene-accent: #eac08a;
+  --scene-aura: #345353;
+  --scene-time: 2700ms;
+  --scene-start: 0ms;
   position: fixed;
   inset: 0;
   width: 100%;
@@ -7,78 +10,125 @@
   height: 100%;
   max-height: none;
   margin: 0;
-  padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+  padding: max(14px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
   overflow: auto;
   overscroll-behavior: contain;
   border: 0;
-  color: var(--text);
-  background: radial-gradient(ellipse at 50% 38%, #334642, var(--bg) 65%);
+  color: #fff0da;
+  background: repeating-linear-gradient(36deg,#fff1bb03 0 1px,transparent 1px 4px),
+    radial-gradient(ellipse at 50% 38%,var(--scene-aura),#0f2024 62%,#071316);
 }
-
 .night-scene[open] { display: grid; place-items: center; }
-.night-scene::backdrop { background: var(--bg); }
+.night-scene::backdrop { background: #091b20; }
+.night-scene[data-district="blizzard"] { --scene-aura: #3a5566; }
+.night-scene[data-district="clocktower"] { --scene-aura: #574439; }
 .night-scene[data-stage="attack"] {
-  --scene-accent: #edaa9a;
-  --ink-accent: #9e392c;
-  background: radial-gradient(ellipse at 50% 38%, #4f302e, var(--bg) 65%);
+  --scene-time: 790ms;
+  --scene-start: -2700ms;
+  --scene-accent: #ffb294;
+  --scene-aura: #5f372f;
 }
-
 .night-scene__inner {
   display: grid;
   justify-items: center;
-  width: min(100%, 720px);
-  padding: clamp(8px, 3vh, 24px) 0;
+  width: min(100%, 1060px);
   text-align: center;
-  animation: night-sheet-enter 280ms ease-out both;
 }
-
 .night-scene__art {
-  width: min(100%, 112dvh);
-  margin-bottom: clamp(15px, 3.5vh, 28px);
-  border-block: 1px solid #918b73;
-  box-shadow: 0 10px 32px #08131869;
+  width: min(100%,120dvh);
+  position: relative;
+  margin-bottom: clamp(20px, 4.4dvh, 46px);
+  outline: 1px solid #c9a7747a;
+  outline-offset: 5px;
+  border-block: 1px solid #d4b784;
+  box-shadow: 0 16px 42px #030e1470;
+  overflow: hidden;
 }
-.night-film { display: block; width: 100%; aspect-ratio: 64 / 31; background: #253d47; }
-
+.night-scene__art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(126deg,#fff4d00b 0 1px,transparent 1px 3px),
+    radial-gradient(ellipse at 50% 48%,transparent 42%,#061516a8 106%);
+}
+.night-film { display: block; width: 100%; aspect-ratio: 9 / 4; background: #253d47; }
+canvas.night-film { aspect-ratio: 64 / 31; }
+.night-film-time { position: absolute; bottom: 0; left: 0; width: 100%; height: 3px; background: var(--scene-accent); transform-origin: left; }
 .night-scene__round {
-  margin: 0 0 7px;
-  color: var(--scene-accent);
-  font-size: .84rem;
-  font-weight: 700;
-  letter-spacing: .13em;
+  display: flex; align-items: center; gap: 18px; color: var(--scene-accent);
+  font-size: .9rem; font-weight: 700; letter-spacing: .17em; margin-bottom: 7px;
 }
-
+.night-scene__round::before,.night-scene__round::after {
+  content:""; width: min(16vw,118px); height: 1px;
+  background: linear-gradient(90deg,transparent, currentColor);
+}
+.night-scene__round::after { transform: rotate(180deg); }
 .night-scene__inner h2 {
   margin: 0;
   color: inherit;
-  font-size: clamp(2rem, 10vw, 3.3rem);
-  font-weight: 900;
-  line-height: 1.16;
-  letter-spacing: .1em;
-  text-indent: .1em;
+  font: 900 clamp(2.3rem,7dvh,3.85rem)/1.25 "Songti SC","Noto Serif CJK SC",serif;
+  letter-spacing: .15em;
+  text-indent: .15em;
+  text-shadow: 0 4px 18px #060c0d;
 }
-
-.night-scene__description { margin: 12px 0 21px; color: #d8d4ca; font-size: .92rem; line-height: 1.55; }
+.night-scene__description { margin: 12px 0 24px; color: #e3dbcd; font-size: clamp(.9rem,2dvh,1.1rem); line-height: 1.55; text-wrap: balance; }
 .night-scene__skip {
-  min-width: 88px;
+  min-width: 110px;
   min-height: 44px;
-  padding: 8px 20px;
-  border: 1px solid #f4ebe054;
-  border-radius: 7px;
-  background: var(--surface);
-  color: inherit;
+  padding: 8px 21px;
+  border: 1px solid #eac08a75;
+  border-radius: 3px;
+  background: #081719a3;
+  color: #f4c891;
   font-size: .92rem;
   font-weight: 700;
 }
-
-.night-scene__skip:hover { border-color: var(--scene-accent); color: var(--scene-accent); }
+.night-scene__skip::after { content: "››"; margin-inline-start: 10px; }
+.night-scene__skip:hover { border-color: var(--scene-accent); color: #fff1d7; }
 .night-scene__skip:focus-visible { outline: 2px solid var(--scene-accent); outline-offset: 4px; }
-
-@keyframes night-sheet-enter {
-  from { opacity: .4; transform: translateY(5px); }
-  to { opacity: 1; transform: translateY(0); }
+@media(max-height:580px) {
+  .night-scene__art { margin-bottom: 14px; width:min(90%,108dvh); }
+  .night-scene__inner h2 { font-size: 1.65rem; }
+  .night-scene__round {margin-bottom: 1px;}
+  .night-scene__description {margin:3px 0 8px;}
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .night-scene .night-scene__inner { animation: none; }
+@media(max-height:380px) and (orientation:landscape) {
+  .night-scene__inner { grid-template-columns: 57% 1fr; column-gap: 18px; }
+  .night-scene__art {grid-row: 1/5; width: 100%; margin:0;}
+  .night-scene__round::before,.night-scene__round::after {width:5vw;}
+  .night-scene__description {margin:8px 0 12px;}
+}
+@keyframes night-fade { from {opacity:0;} }
+@keyframes night-advance { from { transform: scaleX(0); } }
+@keyframes night-push { from {transform: scale(1);} to {transform: scale(1.085);} }
+@keyframes night-pulse { from {opacity: .2;} 45% {opacity: .86;} to {opacity:1;} }
+@keyframes night-slam { to { opacity:.11; } }
+@keyframes night-drift { to { transform:translateX(45px); } }
+@keyframes harbor-sweep { from {transform:rotate(-13deg);} to {transform:rotate(20deg);} }
+@keyframes harbor-float { from {transform:translate(-4px,2px) rotate(-.55deg);} to {transform:translate(1px,-3px) rotate(.4deg);} }
+@keyframes train-crossing { from {transform:translate(459px,244px);} to {transform:translate(-172px,244px);} }
+@keyframes train-wheel { to {transform:rotate(-360deg);} }
+@keyframes train-rod { from { transform:rotate(0deg) translateY(10px) rotate(0deg); } to {transform:rotate(-360deg) translateY(10px) rotate(360deg);} }
+@keyframes clock-strike { 0% {transform:rotate(-17deg);} 100% {transform:rotate(0deg);} }
+@keyframes clock-flock { from { transform:translate(61px,52px) scale(.85); } to { transform:translate(-235px,-91px) scale(1.17); } }
+@keyframes clock-wing { to {transform:scaleY(-.75);} }
+@media(prefers-reduced-motion:no-preference) {
+  .night-scene[data-stage=night] .night-scene__inner { animation: night-fade .23s both; }
+  .night-scene__inner h2 {animation: night-fade .15s both;}
+  .night-film-time {animation:night-advance var(--scene-time) linear both;}
+  .night-scene[data-stage=attack] .night-scene__art::after {background:radial-gradient(ellipse,transparent 25%, #160903c9 96%),#b12d171f;animation:night-pulse .58s both;}
+  .night-scene[data-stage=attack] .light-shutter {animation:night-slam .25s .09s both;}
+  svg.night-film {animation:night-push 3.5s var(--scene-start) ease-out both;}
+  .mist-layer {animation:night-drift 3.5s var(--scene-start) linear both;}
+  .lighthouse-beam {transform-origin:0 -12px;animation:harbor-sweep 3.5s var(--scene-start) ease-in-out both;}
+  .fishing-boat {transform-origin:265px 297px;animation:harbor-float 1.5s var(--scene-start) ease-in-out 3 alternate both;}
+  .water-lines {animation:harbor-float 1.5s var(--scene-start) ease-in-out 3 alternate-reverse both;}
+  .express-train {animation:train-crossing 3.5s var(--scene-start) linear both;}
+  .express-wheel {animation:train-wheel .732s var(--scene-start) linear 5 both;}
+  .coupling-rod {animation:train-rod .732s var(--scene-start) linear 5 both;}
+  .steam-trail {animation:night-drift 1s var(--scene-start) ease-in-out 4 alternate both;}
+  .minute-hand {animation:clock-strike 3s var(--scene-start) steps(3,end) both;}
+  .departing-flock {animation:clock-flock 3.5s var(--scene-start) cubic-bezier(.33,0,.85,.8) both;}
+  .raven {animation:clock-wing .2s ease-in-out 22 alternate both;}
 }

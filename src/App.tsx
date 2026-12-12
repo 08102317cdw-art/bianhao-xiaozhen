@@ -3,31 +3,35 @@ import { flushSync } from "react-dom";
 import { createGame, inquiryLimit } from "./game/game.ts";
 import { freshSeed } from "./game/deal.ts";
 import { RULES } from "./game/rules.ts";
-import { ROLE_GUIDE } from "./game/role-guide.ts";
-import { AFFILIATIONS, affiliationOfRole, membershipLabel, factionLabel, factionOfRole, roleDef, roleName, ROLE_ORDER } from "./game/roles.ts";
-import { campaign, chapters, scenarioById, tutorial } from "./game/scenarios.ts";
+import { roleDef } from "./game/roles.ts";
+import { RoleReference, CodexScreen } from "./ui/CodexScreen.tsx";
+import { ArchiveIcon, DetectiveMark } from "./ui/ArchiveIcon.tsx";
+import { ChapterFilm } from "./ui/ChapterFilm.tsx";
+import { chapterArt, findChapter } from "./ui/chapterArt.ts";
+import { investigationFor } from "./game/investigation.ts";
+import { chapters, scenarioById, tutorial, type CampaignChapter } from "./game/scenarios.ts";
 import { customCaseError, defaultCustomCase, type CustomCaseDraft } from "./game/skirmish.ts";
-import { loadSave, saveWithMatch, writeSave, type SaveData } from "./game/storage.ts";
-import type { Faction, GameState, RoleId, Scenario } from "./game/types.ts";
+import { clearedForProgress, loadSave, saveWithMatch, writeSave, type SaveData } from "./game/storage.ts";
+import type { GameState, RoleId, Scenario } from "./game/types.ts";
 import { Play } from "./ui/Play.tsx";
-import { RoleGlyph } from "./ui/glyphs.tsx";
 import { AudioButton, AudioSettings } from "./ui/AudioSettings.tsx";
 import { setLanguage } from "./ui/locale.ts";
 import { readSoundPreference, TownAudio, writeSoundPreference, type AudioVolumes } from "./audio.ts";
 import { clickCue } from "./interaction-audio.ts";
-import { CaseSketch } from "./ui/SketchArt.tsx";
+import guideArt from "./assets/guide.webp";
+import maskArt from "./assets/mask.webp";
+import quillArt from "./assets/quill.webp";
 import { CustomCase } from "./ui/CustomCase.tsx";
 import { CampaignMap } from "./ui/CampaignMap.tsx";
 import { UpdateNotices } from "./ui/UpdateNotices.tsx";
 import { BriefingRoster } from "./ui/BriefingRoster.tsx";
 import "./ui/shell.css";
 
-const factions: Faction[] = ["town", "neutral", "evil"];
-
 type Tab = "map" | "codex";
 
 type Route =
   | { name: "map" | "custom" }
+  | { name: "film"; chapter: CampaignChapter; ending: boolean; pending?: { scenario: Scenario; seed?: number } }
   | { name: "briefing"; scenario: Scenario }
   | { name: "game"; game: GameState; firstNight?: boolean };
 
@@ -99,18 +103,42 @@ export default function App() {
   }
 
   function start(scenario: Scenario, seed?: number) {
+    window.scrollTo(0, 0);
     setPlayKey((key) => key + 1);
     remember(createGame(scenario, seed), true);
+  }
+
+  const playedIntros = useRef(new Set<string>());
+  function showFilm(chapter: CampaignChapter, ending: boolean, pending?: { scenario: Scenario; seed?: number }) {
+    if (!ending) playedIntros.current.add(chapter.id);
+    setChapterId(chapter.id);
+    setTab("map");
+    setRoute({ name: "film", chapter, ending, pending });
+    audio.play(ending ? "coda" : "overture");
+  }
+
+  function begin(scenario: Scenario, seed?: number) {
+    const chapter = findChapter(scenario);
+    if (chapter && chapter.scenarios[0]?.id === scenario.id && !clearedForProgress(save, scenario.id)
+        && !playedIntros.current.has(chapter.id)) {
+      showFilm(chapter, false, { scenario, seed });
+    } else start(scenario, seed);
   }
 
   const continueMatch = save.match && save.match.status === "playing" ? save.match : null;
   const rule = RULES.find((item) => item.title === ruleId) ?? null;
   const activeRole = codexRole ? roleDef(codexRole) : null;
-  const roleGuide = codexRole && codexRole !== "godfather" ? ROLE_GUIDE[codexRole] : null;
   const activeChapter = chapters.find((chapter) => chapter.id === chapterId) ?? null;
 
+  const currentCase = route.name === "game" ? route.game.scenario : route.name === "briefing" ? route.scenario : null;
+  const district = currentCase ? currentCase.investigation ?? findChapter(currentCase)?.id : activeChapter?.id;
+  useEffect(() => { audio.setChapter(district ?? null); }, [audio, district]);
+
   function resume() {
-    if (continueMatch) setRoute({ name: "game", game: continueMatch });
+    if (continueMatch) {
+      window.scrollTo(0, 0);
+      setRoute({ name: "game", game: continueMatch });
+    }
   }
 
   function changeCustomCase(customCase: CustomCaseDraft) {
@@ -135,9 +163,10 @@ export default function App() {
   }
 
   function leaveMatch(scenario: Scenario, target: Tab) {
-    setChapterId(chapters.find((chapter) => chapter.scenarios.some((entry) => entry.id === scenario.id))?.id ?? null);
+    setChapterId(findChapter(scenario)?.id ?? null);
     setRoute({ name: "map" });
     setTab(target);
+    window.scrollTo(0, 0);
   }
 
   return (
@@ -149,6 +178,7 @@ export default function App() {
           audio={audio}
           soundControl={soundControl}
           showOpening={route.firstNight ?? false}
+          nightShow={volumes.nightShow !== false}
           inquiryShow={volumes.inquiryShow !== false}
           onChange={remember}
           onPause={() => leaveMatch(route.game.scenario, "map")}
@@ -158,13 +188,18 @@ export default function App() {
             leaveMatch(route.game.scenario, "map");
           }}
           onRestart={() => start(scenarioById(route.game.scenario.id) ?? { ...route.game.scenario, dealMode: "random" }, freshSeed())}
-          onNext={afterWin(route.game, () => leaveMatch(route.game.scenario, "map"), start)}
+          onNext={afterWin(route.game, () => leaveMatch(route.game.scenario, "map"),
+            scenario => {
+              setChapterId(findChapter(scenario)?.id ?? null);
+              setRoute({ name: "briefing", scenario });
+            }, chapter => showFilm(chapter, true))}
         />
       ) : (
         <>
           <ShellNav tab={tab} onTab={(next) => {
             if (next === "map" && tab === "map") selectChapter(null);
             setTab(next);
+            window.scrollTo(0, 0);
           }} onUpdates={() => setUtility("updates")} soundControl={soundControl} />
           {tab === "map" ? (
             <CampaignMap
@@ -176,11 +211,24 @@ export default function App() {
               onContinue={resume}
               onOpen={(scenario) => setRoute({ name: "briefing", scenario })}
               onCustom={openCustomCase}
+              onStory={ending => activeChapter && showFilm(activeChapter, ending)}
             />
           ) : (
             <CodexScreen save={save} onOpenRole={setCodexRole} onOpenRule={setRuleId} onResume={continueMatch ? resume : undefined} />
           )}
         </>
+      )}
+      {route.name === "film" && (
+        <ChapterFilm chapter={route.chapter} ending={route.ending} starting={!!route.pending}
+          onFinish={() => {
+            if (route.pending) start(route.pending.scenario, route.pending.seed);
+            else setRoute({name: "map"});
+          }}
+          onNextChapter={route.ending && chapters[route.chapter.number] ? () => {
+            setRoute({name: "map"});
+            selectChapter(chapters[route.chapter.number]!.id);
+          } : undefined}
+        />
       )}
       {route.name === "custom" && save.customCase ? (
         <ShellSheet
@@ -198,7 +246,8 @@ export default function App() {
         <Briefing
           scenario={route.scenario}
           onBack={() => setRoute({ name: route.scenario.id.startsWith("custom-") ? "custom" : "map" })}
-          onStart={(seed) => start(route.scenario, seed)}
+          onStart={(seed) => begin(route.scenario, seed)}
+          existing={continueMatch?.scenario.title}
           onOpenRole={setCodexRole}
           audio={audio}
         />
@@ -210,17 +259,7 @@ export default function App() {
           backdropHint="点击空白处以关闭"
           onDismiss={() => setCodexRole(null)}
         >
-          <div className={`role-folio is-${activeRole.faction}`}>
-            <div className="role-folio-emblem" aria-hidden="true"><RoleGlyph role={activeRole.id} /></div>
-            <dl className="role-folio-details">
-              <div><dt>阵营</dt><dd>{membershipLabel(activeRole.id)}</dd></div>
-              <div><dt>发动时机</dt><dd>{activeRole.timing}</dd></div>
-              <div><dt>能力</dt><dd>{activeRole.blurb}</dd></div>
-              <div><dt>{activeRole.faction === "evil" ? "伪装口供示例" : "口供示例"}</dt><dd>{roleGuide?.example ?? activeRole.testimony}</dd></div>
-              {activeRole.id !== "bystander" ? <div><dt>伪装辨别</dt><dd>{activeRole.fake}</dd></div> : null}
-            </dl>
-          </div>
-          {roleGuide ? <section className="role-clarifier"><h3>容易混淆</h3><strong>{roleGuide.question}</strong><p>{roleGuide.answer}</p></section> : null}
+          <RoleReference id={activeRole.id} />
         </ShellSheet>
       ) : null}
       {rule ? (
@@ -258,13 +297,13 @@ function ShellNav({ tab, onTab, onUpdates, soundControl }: {
     <header className="shell-nav">
       <div className="shell-width shell-nav-inner">
         <button className="shell-brand" type="button" onClick={() => onTab("map")}>
-          <span className="shell-brand-glyph" aria-hidden="true"><RoleGlyph role="bystander" /></span>
+          <span className="shell-brand-glyph" aria-hidden="true"><DetectiveMark /></span>
           奇案小镇
         </button>
         <nav className="shell-tabs" aria-label="主导航">
-          <button type="button" aria-pressed={tab === "map"} onClick={() => onTab("map")}>关卡</button>
-          <button type="button" aria-pressed={tab === "codex"} onClick={() => onTab("codex")}>图鉴</button>
-          <button type="button" aria-haspopup="dialog" onClick={onUpdates}>公告</button>
+          <button type="button" aria-pressed={tab === "map"} onClick={() => onTab("map")}><ArchiveIcon name="folder" />关卡</button>
+          <button type="button" aria-pressed={tab === "codex"} onClick={() => onTab("codex")}><ArchiveIcon name="book" />图鉴</button>
+          <button type="button" aria-haspopup="dialog" onClick={onUpdates}><ArchiveIcon name="bell" />公告</button>
           {soundControl}
         </nav>
       </div>
@@ -275,111 +314,55 @@ function ShellNav({ tab, onTab, onUpdates, soundControl }: {
 function afterWin(
   game: GameState,
   openMap: () => void,
-  start: (scenario: Scenario) => void,
+  review: (scenario: Scenario) => void,
+  epilogue: (chapter: CampaignChapter) => void,
 ): { label: string; run: () => void } | null {
   if (game.status !== "won") return null;
   if (game.scenario.id === "tutorial") return { label: "去关卡", run: openMap };
   if (game.scenario.mode !== "campaign") return null;
-  const index = campaign.findIndex((item) => item.id === game.scenario.id);
-  const next = campaign[index + 1];
-  if (!next) return null;
-  return { label: "下一关", run: () => start(next) };
+  const chapter = findChapter(game.scenario);
+  if (!chapter) return null;
+  const index = chapter.scenarios.findIndex(item => item.id === game.scenario.id);
+  const next = chapter.scenarios[index + 1];
+  if (!next) return { label: "观看尾声", run: () => epilogue(chapter) };
+  return { label: "下一关", run: () => review(next) };
 }
 
-function CodexScreen({ save, onOpenRole, onOpenRule, onResume }: {
-  save: SaveData;
-  onOpenRole: (id: RoleId) => void;
-  onOpenRule: (title: string) => void;
-  onResume?: () => void;
-}) {
-  const [category, setCategory] = useState<"roles" | "rules" | "achievements">("roles");
-  const finishedCases = campaign.filter((item) => save.completed.includes(item.id)).length;
-  const achievements = [
-    { title: "入门调查员", task: "完成教学", earned: save.tutorialDone },
-    { title: "第一份结案报告", task: "通关任一主线案件", earned: finishedCases > 0 },
-    ...chapters.map((chapter) => ({
-      title: `${chapter.title} · 结案`,
-      task: `通关第 ${chapter.number} 章全部案件`,
-      earned: chapter.scenarios.every((item) => save.completed.includes(item.id)),
-    })),
-  ];
-  return (
-    <main className="shell-width shell-main codex-view">
-      <header className="codex-intro">
-        <h1>图鉴</h1>
-        {onResume ? <button className="btn ghost" type="button" onClick={onResume}>继续本局</button> : null}
-      </header>
-      <nav className="codex-categories" aria-label="图鉴分类">
-        <button type="button" aria-pressed={category === "roles"} onClick={() => setCategory("roles")}><RoleGlyph role="journalist" />角色图鉴</button>
-        <button type="button" aria-pressed={category === "rules"} onClick={() => setCategory("rules")}><RoleGlyph role="inspector" />规则详解</button>
-        <button type="button" aria-pressed={category === "achievements"} onClick={() => setCategory("achievements")}><RoleGlyph role="sheriff" />成就收集</button>
-      </nav>
-      {category === "rules" ? <section className="codex-section" aria-label="规则详解">
-        <div className="codex-entries codex-rules">
-          {RULES.map((rule) => (
-            <button key={rule.title} type="button" className="codex-entry" onClick={() => onOpenRule(rule.title)}>
-              <span className="codex-icon"><RoleGlyph role={rule.icon} /></span>
-              <strong>{rule.title}</strong>
-            </button>
-          ))}
-        </div>
-      </section> : null}
-      {category === "roles" ? factions.map((faction) => (
-        <section key={faction} className={`codex-section is-${faction}`} aria-labelledby={`codex-${faction}-title`}>
-          <h2 id={`codex-${faction}-title`}>{factionLabel(faction)} <span className="codex-faction-count">{ROLE_ORDER.filter((id) => factionOfRole(id) === faction).length} 角色</span></h2>
-          <div className="codex-entries">
-            {ROLE_ORDER.filter((id) => factionOfRole(id) === faction).map((id) => (
-              <button key={id} type="button" className="codex-entry" onClick={() => onOpenRole(id)}>
-                <span className="codex-icon"><RoleGlyph role={id} /></span>
-                <span className="codex-role-text"><strong>{roleName(id)}</strong><small>{AFFILIATIONS[affiliationOfRole(id)].name} · {roleDef(id).timing}</small></span>
-              </button>
-            ))}
-          </div>
-        </section>
-      )) : null}
-      {category === "achievements" ? <section className="codex-section" aria-label="成就收集">
-        <h2>已解锁 {achievements.filter((entry) => entry.earned).length} / {achievements.length}</h2>
-        <ul className="achievement-list">
-          {achievements.map((entry) => <li className="codex-entry" key={entry.title} data-earned={entry.earned}>
-            <span className="codex-icon"><RoleGlyph role="sheriff" /></span>
-            <span className="codex-role-text"><strong>{entry.title}</strong><small>{entry.task}</small></span>
-            <span className="achievement-state">{entry.earned ? "已解锁" : "未解锁"}</span>
-          </li>)}
-        </ul>
-      </section> : null}
-    </main>
-  );
-}
-
-function Briefing({ scenario, onBack, onStart, onOpenRole, audio }: {
+function Briefing({ existing, scenario, onBack, onStart, onOpenRole, audio }: {
   scenario: Scenario;
+  existing?: string;
   onBack: () => void;
   onStart: (seed?: number) => void;
   onOpenRole: (role: RoleId) => void;
   audio: TownAudio;
 }) {
+  const [confirming, setConfirming] = useState(false);
   const [replaySeed, setReplaySeed] = useState("");
-  const campaignIndex = campaign.findIndex((level) => level.id === scenario.id);
-  const artIndex = scenario.id === tutorial.id ? 0 : campaignIndex < 0 ? null : campaignIndex + 1;
-  const chapter = chapters.find((item) => item.scenarios.some((entry) => entry.id === scenario.id));
+  const tool = investigationFor(scenario);
+  const chapter = findChapter(scenario);
+  const district = scenario.investigation ?? chapter?.id;
+  const illustration = scenario.id === tutorial.id ? guideArt : scenario.id.startsWith("custom-") ? quillArt : maskArt;
   const code = chapter ? `${chapter.number}-${chapter.scenarios.findIndex((entry) => entry.id === scenario.id) + 1}` : undefined;
-  return (
+  const launch = () => onStart(replaySeed ? Number(replaySeed) : undefined);
+  return <>
     <ShellSheet
       title={scenario.title}
       className="case-briefing"
       code={code}
       onDismiss={onBack}
-      actions={<><button className="btn ghost" type="button" data-sound="close" onClick={onBack}>返回</button><button className="btn go" type="button" data-sound="manual" onClick={() => onStart(replaySeed ? Number(replaySeed) : undefined)}>开始游戏</button></>}
+      actions={<><button className="btn ghost" type="button" data-sound="close" onClick={onBack}>返回</button><button className="btn go" type="button" data-sound="manual" onClick={() => existing !== undefined ? setConfirming(true) : launch()}>开始游戏</button></>}
     >
       <div className="briefing-overview">
         <div className="briefing-art" aria-hidden="true">
-          <CaseSketch className="stage-preview" motif={artIndex ?? "free"} />
+          {district ? <img src={chapterArt(scenario)} alt="" className="stage-preview" data-district={district} />
+            : <img src={illustration} alt="" className="stage-preview mode-preview" />}
         </div>
-        <details className="briefing-details" open={scenario.mode === "tutorial"}>
+        <details className="briefing-details" open>
           <summary>{scenario.subtitle}</summary>
           <p className="briefing-copy">{scenario.briefing}</p>
         </details>
       </div>
+      {tool && <p className="briefing-tool"><strong>{tool.title}</strong>{tool.description}</p>}
       <p className="briefing-quota">{`第 2 日可问询 ${scenario.inquiriesPerDay} 人`}{scenario.mode === "campaign" ? ` · 第 3 日起每日 ${inquiryLimit(scenario, 2)} 人` : ""}</p>
       <BriefingRoster players={scenario.players} onOpenRole={onOpenRole} audio={audio} />
       {scenario.mode !== "skirmish" && <details className="briefing-details">
@@ -388,7 +371,14 @@ function Briefing({ scenario, onBack, onStart, onOpenRole, audio }: {
           value={replaySeed} onChange={(event) => setReplaySeed(event.target.value.replace(/\D/g, ""))}/></label>
       </details>}
     </ShellSheet>
-  );
+    {confirming && <ShellSheet title="替换当前对局？" onDismiss={() => setConfirming(false)}
+      actions={<>
+        <button className="btn ghost" onClick={() => setConfirming(false)}>取消</button>
+        <button className="btn go" onClick={launch}>替换并开始</button>
+      </>}>
+      <p>正在调查《{existing}》。开始新局会覆盖原对局和手记，已结案记录会保留。</p>
+    </ShellSheet>}
+  </>;
 }
 
 function ShellSheet({ title, onDismiss, actions, children, className, code, backdropHint }: {

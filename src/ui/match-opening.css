@@ -15,14 +15,41 @@
   background: transparent;
 }
 
-.deal-scene::backdrop { background: #0a1516ba; }
+.deal-scene::backdrop { background: radial-gradient(ellipse at center, #173839d4,#081417f5); }
+.deal-dial {
+  position: absolute;
+  left: 50%;
+  top: 48%;
+  width: min(78vw, 36dvh);
+  transform: translate(-50%,-50%);
+  fill: none;
+  stroke: #efc988;
+  opacity: .43;
+  stroke-width: 1;
+}
+.deal-scene .deal-skip {
+  color: #ffda9a;
+  border: 1px solid #ba9c65;
+  border-radius: 3px;
+  background: #091719;
+}
+@keyframes deal-wind {
+  0% {opacity:0;rotate:-28deg;}
+  20% {opacity:.45;}
+  70% {opacity:.38;}
+  100% {opacity:0;rotate:15deg;}
+}
+@media (prefers-reduced-motion: no-preference) {
+  .deal-dial { translate: -50% -50%; transform:none; animation: deal-wind 1880ms ease-in-out both; }
+}
 .deal-title {
   position: absolute;
-  top: calc(26% + env(safe-area-inset-top));
+  bottom: 69%;
   width: 100%;
   text-align: center;
   letter-spacing: .13em;
-  font-size: clamp(1.25rem, 6vw, 2.15rem);
+  font: 800 clamp(1.42rem, 5dvh, 2.4rem) "Songti SC","Noto Serif CJK SC",serif;
+  text-shadow: 0 3px 8px #070f10;
 }
 .deal-skip {
   position: absolute;
@@ -33,10 +60,10 @@
 }
 .deal-cards { position: absolute; inset: 0; pointer-events: none; }
 .deal-card {
-  --card-icon: clamp(30px, 9vw, 53px);
+  --card-icon: min(42px, 8vw, calc(var(--card-height) * .51));
   position: absolute;
   left: 50%;
-  top: 48%;
+  top: 48dvh;
   opacity: 0;
   transform: translate(-50%, -50%);
   width: var(--card-width);
@@ -48,9 +75,21 @@
 .deal-face, .deal-back { position: absolute; inset: 0; backface-visibility: hidden; }
 .deal-face { transform: rotateY(180deg); }
 .deal-back { display: grid; place-items: center; overflow: hidden; border: 2px solid #d8be8b; border-radius: 7px; outline: 1px solid #283e40;
-  background: repeating-linear-gradient(48deg,transparent 0 5px,#e8c68b1a 5px 6px),#244546;
+  background: repeating-linear-gradient(-48deg,transparent 0 5px,#e8c68b14 5px 6px),
+    repeating-linear-gradient(48deg,transparent 0 5px,#e8c68b19 5px 6px),linear-gradient(120deg,#306061,#122f34);
   box-shadow: inset 0 0 0 2px #244546,inset 0 0 0 3px #aa9972,0 3px 5px #0a161b80; }
-.deal-back svg { width: 78%; height: 83%; fill: none; stroke: #e8d1a1; stroke-width: 1.2; }
+.deal-back svg { position: absolute; width: 78%; height: 87%; fill: none; stroke: #e8d1a1; stroke-width: 1.2; }
+.deal-back::after, .deal-back::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 9%;
+  aspect-ratio: 1;
+  transform: translateY(-50%) rotate(45deg);
+  background: #dab780;
+}
+.deal-back::after { left: 7%; }
+.deal-back::before { right: 7%; }
 
 @keyframes deal-seats {
   0% { opacity: 0; transform: translate(-50%,-44%) scale(.88); }
@@ -79,11 +118,34 @@
   background: transparent;
 }
 .dawn-notice[open] { display: grid; place-items: center; }
-.dawn-notice::backdrop { background: #0a1117bf; }
-.dawn-notice-body { display: grid; width: min(100%, 420px); justify-items: center; gap: 12px; }
+.dawn-notice::backdrop {
+  background: repeating-linear-gradient(36deg,#fff1bb04 0 1px,transparent 1px 4px),
+    radial-gradient(ellipse at 50% 28%, #415855, #14282c 59%,#09191d);
+}
+.dawn-notice-body { display: grid; width: min(100%, 516px); justify-items: center; gap: clamp(8px,1.5dvh,16px); }
 .dawn-notice header { text-align: center; }
-.dawn-notice header p { color: #f3c799; font-size: .85rem; letter-spacing: .12em; }
-.dawn-notice h2 { margin-top: 3px; font-size: clamp(1.4rem, 6vw, 2rem); }
+.dawn-notice header p { display:flex; align-items:center; justify-content:center; gap: 12px; color: #f3c799; font-size: .85rem; letter-spacing: .12em; }
+.dawn-notice header p::before,.dawn-notice header p::after {content:""; width: 50px; background:currentColor; height: 1px; opacity: .65;}
+.dawn-notice h2 { margin-top: 3px; font: 900 clamp(1.6rem, 4.6dvh, 2.2rem)/1.24 "Songti SC","Noto Serif CJK SC",serif; letter-spacing:.08em; }
+.dawn-identity { display:flex; position:relative; width:100%; align-items:center; gap:16px; padding: 0 15px; }
+.dawn-identity::before {
+  content:"";
+  position:absolute;
+  inset: 4px 0;
+  z-index:-1;
+  background: repeating-linear-gradient(transparent 0 22px,#956c4c19 22px 23px), #efe3c9;
+  border-left:4px solid #a43f32;
+  box-shadow:inset 0 0 0 3px #efe3c9, inset 0 0 0 4px #b5966a82;
+}
+.dawn-identity .death-card-anchor {
+  --big-card-width: clamp(69px,10dvh,91px);
+  --big-card-height: clamp(86px,13dvh,112px);
+  --big-card-icon:clamp(32px,5dvh,54px);
+  --big-card-title-size:12px;
+  flex:0 0 auto;
+  rotate:-3deg;
+}
+.dawn-identity .death-card-face,.dawn-identity .death-card-back { filter: drop-shadow(1px 3px 5px #35200a52); }
 .death-card-anchor {
   --big-card-width: clamp(105px, 38vw, 150px);
   --big-card-height: clamp(118px, 41vw, 168px);
@@ -99,15 +161,12 @@
 .death-card-back, .death-card-face { grid-area: 1 / 1; backface-visibility: hidden; }
 .death-card-back { transform: rotateY(180deg); }
 .dawn-notice-paper {
-  width: 100%;
-  padding: 12px 14px;
-  color: var(--sketch-ink);
-  background: var(--sketch-paper);
-  border: 1px solid #bda689;
-  border-radius: 8px;
-  text-align: start;
-  line-height: 1.52;
-  overflow-wrap: anywhere;
+  color: #283837;
+  padding-block:12px;
+  line-height:1.6;
+  overflow-wrap:anywhere;
+  font-family: "Songti SC","Noto Serif CJK SC", serif;
+  font-size: clamp(1rem, 4vw, 1.24rem);
 }
 .dawn-notice-paper p + p { margin-top: 4px; }
 .dawn-notice-paper strong { font-weight: 800; }
@@ -116,7 +175,20 @@
 .death-cause { color: #9a352b; font-weight: 800; }
 .flow-entry p.death-cause { margin-top: 4px; color: #ffb2a5; }
 .dawn-end { text-align: center; color: #f6cebf; }
-.dawn-confirm { min-width: 120px; }
+.dawn-notice .dawn-confirm { min-width: min(100%,196px); border-radius: 4px; letter-spacing:.12em; }
+@media(max-height: 640px) {
+  .dawn-notice-body {gap:6px;}
+  .dawn-notice header {display:flex; align-items:center; gap: 18px;}
+  .dawn-notice header p::before,.dawn-notice header p::after {display:none;}
+  .dawn-notice h2 {font-size:1.28rem;}
+}
+@media(max-height:515px) and (min-width:620px) {
+  .dawn-notice-body { grid-template-columns: 54% 1fr; width:min(100%,880px); column-gap:16px; }
+  .dawn-notice-body .street-playback { grid-column:1;grid-row:1/5; }
+  .dawn-notice-body > :not(.street-playback) { grid-column:2; }
+  .dawn-notice-body .street-map {max-height:46dvh;}
+  .dawn-notice header {flex-direction:column; gap:4px;}
+}
 
 @keyframes death-card-arrive {
   from { opacity: .35; transform: translate(var(--death-x, 0), var(--death-y, 10px)) scale(var(--death-scale, .56)); }

@@ -4,6 +4,7 @@ import type { StreetFrame, StreetMark } from "./street-replay.ts";
 import type { NightNotice } from "./rounds.ts";
 import { testimonyAudio } from "./testimony-audio.ts";
 import { streetWalk } from "./street-walk.ts";
+import { nightDistrict } from "./NightPanorama.tsx";
 import "./street-scene.css";
 
 export interface Address { id: string; seat: number }
@@ -37,6 +38,8 @@ function StreetHouse({ lot, lit, origin, mark, delay, onSelect }: { lot: Lot; li
       if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onSelect(lot.id); }
     })}>
     <title>{lot.seat} 号住所</title>
+    <rect className="house-hit" x="-42" y="-54" width="84" height="63" rx="6"/>
+    {(lit || origin) && <ellipse className="house-halo" rx="41" ry="30" cy="-22"/>}
     <path className="house-cast" d="m-23-1 44-9 16 7-24 8-27 1Z"/>
     <ellipse className="house-shadow" cx="3" cy="1" rx="32" ry="6"/>
     <g className="street-garden" aria-hidden="true">
@@ -63,12 +66,13 @@ function StreetHouse({ lot, lit, origin, mark, delay, onSelect }: { lot: Lot; li
     <path className="window-mullion" d="M-15-11v8m-4-4h8"/>
     <path className="house-door" d="M-5 0v-11h8V0"/>
     {(lit || origin) && <path className="house-spill" d="M-19-3h8l-7 10-17 2Z"/>}
-    <text className="house-number" x="-6" y={variant === 2 ? -17 : -14}>{lot.seat}</text>
+
     {lit && mark && <g className={`house-effect effect-${mark}`} aria-hidden="true">
       {signatures[mark]}
     </g>}
-    {lit && mark ? <g className="street-sign" transform="translate(23 -33)">
-      <circle r="10"/><path d={signs[mark]} transform="scale(.66)"/>
+    <text className="house-number" x="-6" y="-13">{lot.seat}</text>
+    {lit && mark ? <g className="street-sign" transform="translate(26 -35)">
+      <circle r="12"/><path d={signs[mark]} transform="scale(.83)"/>
     </g> : null}
   </g>;
 }
@@ -97,8 +101,9 @@ function StreetTrail({ walk }: { walk: ReturnType<typeof streetWalk> }) {
   </g>;
 }
 
-export function StreetMap({ houses, frame, focus, onSelect }: { houses: Address[]; frame?: StreetFrame; focus?: string; onSelect?: (id: string) => void }) {
+export function StreetMap({ scenarioId, houses, frame, focus, onSelect }: { scenarioId: string; houses: Address[]; frame?: StreetFrame; focus?: string; onSelect?: (id: string) => void }) {
   const pattern = useId();
+  const district = nightDistrict(scenarioId);
   const columns = Math.max(1, Math.ceil(Math.sqrt(houses.length)));
   const rows = Math.ceil(houses.length / columns);
   const width = columns * 96 + 28;
@@ -108,15 +113,26 @@ export function StreetMap({ houses, frame, focus, onSelect }: { houses: Address[
     const a=lots.find(l => l.id===from), b=lots.find(l => l.id===to);
     return a && b && a !== b ? [{ from,to,walk: streetWalk(a,b) }] : [];
   }), [lots,frame]);
-  return <svg className="street-map" data-dawn={!!frame?.dawn} viewBox={`0 0 ${width} ${height}`} role={onSelect ? "group" : "img"} aria-label={`小镇街区，${houses.length} 栋编号住所`}>
+  const emptyLots = Array.from({length: rows * columns - houses.length}, (_, i) => houses.length + i);
+  return <svg className="street-map" data-district={district} data-dawn={!!frame?.dawn} viewBox={`0 0 ${width} ${height}`} role={onSelect ? "group" : "img"} aria-label={`小镇街区，${houses.length} 栋编号住所`}>
     <defs><pattern id={pattern} width="11" height="11" patternUnits="userSpaceOnUse">
       <path d="M0 2h2m4 5h1" stroke="#99b1a7" strokeOpacity=".16" strokeWidth=".8"/>
     </pattern></defs>
-    <rect width={width} height={height} fill={`url(#${pattern})`}/>
+    <rect x="-500" width={width+1000} height={height} fill={`url(#${pattern})`}/>
+    {emptyLots.map(i => <g key={i} className="street-plaza" transform={`translate(${62+i%columns*96} ${39+Math.floor(i/columns)*78})`} aria-hidden="true">
+      <circle r="24"/><circle r="21"/><path d="M-29 0H29M0 29V-29"/>
+      {district === "clocktower" ? <><circle className="plaza-face" r="16"/><path d="M0-11V0L9-4"/></>
+       : <path className="plaza-face" d="M0-19 4-4 19 0 4 4 0 19-4 4-19 0-4-4Z"/>}
+    </g>)}
     {Array.from({ length: columns + 1 }, (_, i) => <path key={i} className="street-lane" d={`M${14 + i * 96} 0v${height}`}/>)}
     {Array.from({ length: rows }, (_, i) => <g key={i}>
-      <path className="street-lane" d={`M0 ${75 + i * 78}h${width}`}/>
-      <path className="street-centerline" d={`M0 ${75 + i * 78}h${width}`}/>
+      <path className="street-lane" d={`M-500 ${75 + i * 78}h${width+1000}`}/>
+      <path className="street-centerline" d={`M-500 ${75 + i * 78}h${width+1000}`}/>
+    </g>)}
+    {Array.from({ length: rows * columns }, (_, i) => <g key={i} aria-hidden="true"
+      className="street-lantern" transform={`translate(${25 + (i%columns)*96} ${65+Math.floor(i/columns)*78})`}>
+      <path d="M-2 0h4M0 0v-10m-3 0h6l-3-3Z" stroke="#182a2f" strokeWidth="1.5"/>
+      <path d="M-2-9h4l-.5 4h-3Z" fill="#fbd48a"/>
     </g>)}
     {lots.map((lot) => <StreetHouse key={lot.id} lot={lot}
       lit={frame ? frame.homes.includes(lot.id) : lot.id === focus}
@@ -128,15 +144,17 @@ export function StreetMap({ houses, frame, focus, onSelect }: { houses: Address[
   </svg>;
 }
 
-export function StreetPlayback({ audio, houses, frames, notices }: { audio: TownAudio; houses: Address[]; frames: StreetFrame[]; notices?: NightNotice[] }) {
+export function StreetPlayback({ scenarioId, audio, houses, frames, notices }: { scenarioId: string; audio: TownAudio; houses: Address[]; frames: StreetFrame[]; notices?: NightNotice[] }) {
   const [index, setIndex] = useState(0);
   const [run, setRun] = useState(0);
   const [finished, setFinished] = useState(false);
   const frame = frames[index];
   const [reading, setReading] = useState(false);
+  const [autoplay, setAutoplay] = useState(true);
   const [voicedFrame, setVoicedFrame] = useState("");
   const frameId = `${run}:${index}`;
   const frameStart = useRef(0);
+  const section = useRef<HTMLElement>(null);
   useEffect(() => {
     frameStart.current = performance.now();
     if (!frame?.speech || finished) return;
@@ -150,14 +168,25 @@ export function StreetPlayback({ audio, houses, frames, notices }: { audio: Town
     return () => { window.clearTimeout(timer); stop?.(); };
   }, [audio, frame, run, finished]);
   useEffect(() => {
-    if (!frame || finished || reading || (frame.speech && voicedFrame !== frameId)) return;
+    if (!frame || finished || reading || (!autoplay && index + 1 < frames.length) || (frame.speech && voicedFrame !== frameId)) return;
     const duration = frame.routes.length ? 3000 : 2100;
     const timer = window.setTimeout(() => {
       if (index + 1 < frames.length) setIndex(index + 1);
       else setFinished(true);
     }, Math.max(220, duration - (performance.now() - frameStart.current)));
     return () => window.clearTimeout(timer);
-  }, [frame, frames.length, index, frameId, finished, reading, voicedFrame]);
+  }, [frame, frames.length, index, frameId, finished, reading, autoplay, voicedFrame]);
+  useEffect(() => {
+    const dialog = section.current?.closest("dialog");
+    if (!dialog || frames.length < 2) return;
+    function step(event: KeyboardEvent) {
+      if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
+      if (event.key === "ArrowLeft" && index > 0) play(index - 1);
+      if (event.key === "ArrowRight" && index < frames.length - 1) play(index + 1);
+    }
+    dialog.addEventListener("keydown", step);
+    return () => dialog.removeEventListener("keydown", step);
+  },[index,frames.length]);
   if (!frame) return null;
   const seat = (id: string) => houses.find((house) => house.id === id)?.seat;
   const related = notices?.filter((notice) => notice.night === frame.night &&
@@ -168,11 +197,15 @@ export function StreetPlayback({ audio, houses, frames, notices }: { audio: Town
     setReading(false);
     setFinished(false);
   }
-  return <section className="street-playback" aria-label="夜间线索演出">
+  return <section ref={section} className="street-playback" aria-label="夜间线索演出">
     <div className="street-caption"><span>第 {frame.night} 夜</span><strong>{frame.heading}</strong>
-      <small>{index + 1} / {frames.length}</small></div>
-    <StreetMap key={`${run}-${index}`} houses={houses} frame={frame}/>
+      {frames.length > 1 && <small>{index + 1} / {frames.length}</small>}</div>
+    {frames.length > 1 && <div className="street-progress" aria-hidden="true">
+      <span style={{width: `${(index+1)*100/frames.length}%`}}/>
+    </div>}
+    <StreetMap scenarioId={scenarioId} key={`${run}-${index}`} houses={houses} frame={frame}/>
     <div className="street-evidence" aria-live="polite">
+      {!frame.dawn && <span className="street-unverified">口供重演 · 未经核实</span>}
       <strong>{frame.routes.length ? frame.routes.map((r) => frame.dawn ? `住所 ${seat(r.from)} 号 · 现场 ${seat(r.to)} 号` : `${seat(r.from)} 号 → ${seat(r.to)} 号`).join("　·　")
         : frame.homes.map((id) => `${seat(id)} 号住所`).join("、")}</strong>
       <p>{frame.quote}</p>
@@ -182,14 +215,20 @@ export function StreetPlayback({ audio, houses, frames, notices }: { audio: Town
       </details>}
     </div>
     <div className="street-controls">
-      {frames.length > 1 && <><button type="button" data-sound="previous" disabled={!index} onClick={() => play(index - 1)}>上一幕</button>
+      {frames.length > 1 && <>
+        <button type="button" data-sound="manual" className="street-autoplay" aria-label="自动播放下一幕" aria-pressed={autoplay} onClick={() => setAutoplay(!autoplay)}>
+          <span aria-hidden="true">{autoplay ? "✓" : "–"}</span>{autoplay ? "自动连播" : "逐幕查看"}</button>
+        <button type="button" data-sound="previous" disabled={!index} onClick={() => play(index - 1)}>上一幕</button>
         <button type="button" data-sound="next" disabled={index === frames.length - 1} onClick={() => play(index + 1)}>下一幕</button></>}
-      <button type="button" data-sound="replay" onClick={() => play(0)}>{finished ? "↻ 再播一次" : "↻ 从头回放"}</button>
+      <button type="button" className="street-again" data-sound="replay" aria-label={finished ? "↻ 再播一次" : "↻ 从头回放"} onClick={() => {setAutoplay(true); play(0);}}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 2 8m-2-8V4m0 6h6"/></svg>
+      </button>
     </div>
   </section>;
 }
 
-export function StreetDialog({ audio, houses, frames, notices, title, focus, onClose, onSelect }: {
+export function StreetDialog({ scenarioId, audio, houses, frames, notices, title, focus, onClose, onSelect }: {
+  scenarioId: string;
   audio: TownAudio;
   houses: Address[]; frames?: StreetFrame[]; notices?: NightNotice[]; title: string; focus?: string; onClose: () => void; onSelect: (id: string) => void;
 }) {
@@ -221,9 +260,9 @@ export function StreetDialog({ audio, houses, frames, notices, title, focus, onC
         onClose();
       }
     }}>
-    <header><h2 id={titleId}>{title}</h2><button className="street-dismiss-hint" type="button" data-sound="close" onClick={onClose}>点空白处关闭</button></header>
-    {frames ? <StreetPlayback audio={audio} houses={houses} frames={frames} notices={notices}/> : <>
-      <StreetMap houses={houses} focus={focus} onSelect={onSelect}/><p className="street-picker-help">选择住所，查看对应座位的档案。</p>
+    <header><h2 id={titleId}>{title}</h2><button className="street-dismiss-hint" aria-label="关闭" type="button" data-sound="close" onClick={onClose}><span>点空白处关闭</span><b aria-hidden="true">×</b></button></header>
+    {frames ? <StreetPlayback scenarioId={scenarioId} audio={audio} houses={houses} frames={frames} notices={notices}/> : <>
+      <StreetMap scenarioId={scenarioId} houses={houses} focus={focus} onSelect={onSelect}/><p className="street-picker-help">选择住所，查看对应座位的档案。</p>
     </>}
   </dialog>;
 }
