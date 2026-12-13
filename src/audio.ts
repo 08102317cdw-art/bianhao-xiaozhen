@@ -238,7 +238,7 @@ export class TownAudio {
         const level = context.createGain();
         active = { source, level };
         source.buffer = buffer;
-        level.gain.value = effectLevels[cue];
+        level.gain.value = effectLevels[cue] * (this.#finishVoice && cue === "footsteps" ? .45 : 1);
         source.connect(level);
         level.connect(output);
         source.onended = () => {
@@ -248,7 +248,7 @@ export class TownAudio {
         };
         if (seconds && buffer.duration > seconds) {
           const end = context.currentTime + seconds;
-          level.gain.setValueAtTime(effectLevels[cue], end - 0.08);
+          level.gain.setValueAtTime(level.gain.value, end - 0.08);
           level.gain.linearRampToValueAtTime(0, end);
           source.start(0, 0, seconds);
         } else source.start();
@@ -282,18 +282,17 @@ export class TownAudio {
     return this.#buffer(url, context);
   }
 
-  playVoice(clips: readonly VoiceClip[], text: string, onEnd: () => void) {
+  playVoice(clips: readonly VoiceClip[], onEnd: () => void) {
     this.#finishVoice?.();
-    if (this.#volumes.voice === false || !this.#volumes.effects || document.hidden) {
+    if (!clips.length || this.#volumes.voice === false || !this.#volumes.effects || document.hidden) {
       onEnd();
       return;
     }
     let stopped = false;
-    let fallbackStarted = false;
     let timer: number | undefined;
     const sources: AudioBufferSourceNode[] = [];
     let output: GainNode | undefined;
-    let speech: SpeechSynthesisUtterance | undefined;
+    let startedAt = 0;
     const stop = () => {
       if (stopped) return;
       stopped = true;
@@ -302,16 +301,20 @@ export class TownAudio {
         this.#finishVoice = undefined;
         if (this.#music && this.#context) ramp(this.#music, this.#musicVolume(), this.#context.currentTime, .35);
       }
+      // Skip and replay should not cut the waveform at a non-zero crossing.
+      const now = this.#context?.currentTime ?? 0;
+      const fade = output && now >= startedAt && this.#context?.state === "running";
+      if (output && fade) ramp(output, 0, now, .024);
       for (const source of sources) {
         source.onended = null;
-        source.stop();
-        source.disconnect();
+        source.stop(fade ? now + .026 : 0);
       }
-      output?.disconnect();
-      if (speech) {
-        speech.onend = speech.onerror = null;
-        window.speechSynthesis.cancel();
-      }
+      const disconnect = () => {
+        for (const source of sources) source.disconnect();
+        output?.disconnect();
+      };
+      if (fade) window.setTimeout(disconnect, 45);
+      else disconnect();
     };
     const finish = () => {
       if (stopped) return;
@@ -320,37 +323,27 @@ export class TownAudio {
     };
     this.#finishVoice = finish;
     if (this.#music && this.#context) ramp(this.#music, this.#musicVolume(), this.#context.currentTime, .1);
-    const fallback = () => {
-      if (stopped || fallbackStarted) return;
-      fallbackStarted = true;
-      window.clearTimeout(timer);
-      if (!window.speechSynthesis || !window.SpeechSynthesisUtterance || !text) return finish();
-      speech = new SpeechSynthesisUtterance(text);
-      speech.lang = "zh-CN";
-      speech.volume = .8 * this.#volumes.effects / 100;
-      speech.onend = speech.onerror = finish;
-      timer = window.setTimeout(finish, 5000 + 350 * text.length);
-      window.speechSynthesis.speak(speech);
-    };
-
     this.activate();
     const context = this.#context;
     const effects = this.#effects;
-    if (!clips.length || !context || !effects) {
-      fallback();
+    if (!context || !effects) {
+      finish();
       return stop;
     }
-    timer = window.setTimeout(fallback, 6500);
+    // If the bank is unavailable, leave the evidence on screen. Don't switch actors
+    // to the operating system's default synthetic voice halfway through a scene.
+    timer = window.setTimeout(finish, 6500);
     void Promise.all([
       context.state === "running" ? Promise.resolve() : context.resume(),
       Promise.all(clips.map((clip) => this.#voiceBuffer(clip.url, context))),
     ]).then(([, buffers]) => {
-      if (stopped || fallbackStarted || context !== this.#context) return;
+      if (stopped || context !== this.#context) return;
       window.clearTimeout(timer);
       output = context.createGain();
-      output.gain.value = 1.7;
+      output.gain.value = 1.65;
       output.connect(effects);
-      let at = context.currentTime + .035;
+      startedAt = context.currentTime + .035;
+      let at = startedAt;
       clips.forEach((clip, index) => {
         const buffer = buffers[index];
         const duration = Math.min(clip.duration, buffer.duration - clip.start);
@@ -363,7 +356,7 @@ export class TownAudio {
         sources.push(source);
         at += duration + clip.pause;
       });
-    }).catch(() => sources.length ? finish() : fallback());
+    }).catch(finish);
     return stop;
   }
 

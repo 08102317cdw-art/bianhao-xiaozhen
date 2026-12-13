@@ -2,6 +2,8 @@
 
 **交接状态**　五章四十案的游戏和 90 秒宣传片已制作完毕。本次交接尚未向 Toy 或 B 站提交作品，尚未取得公开游戏地址、视频 BV 号或关联结果。接手时先核对账号里的作品、草稿和审核记录，避免重复上传。
 
+**配音更新**　ZIP 和单文件 HTML 已换成新版中文配音。若作品已经上线，沿用原项目的版本更新入口。90 秒宣传片和字幕保留原版。可先听[新旧对比](../scripts/voice-studio/QianTown-Voice-AB.mp3)，每组先旧后新。
+
 **完成目标**　玩家能从视频简介首行打开游戏，也能通过平台的作品关联入口进入同一款《奇案小镇》。两处都要验证。
 
 ## 1. 取回投稿原件
@@ -20,8 +22,8 @@ git lfs pull --include="publish/*" origin
 
 | 文件 | 使用方式 |
 | --- | --- |
-| [QianTown-Toy.zip](QianTown-Toy.zip) | Toy 多文件 HTML5 游戏，20,947,641 字节，根目录含 `index.html` 与 `assets/` |
-| [numbered-town.html](numbered-town.html) | 若 Toy 要求单文件，使用这份内嵌素材的 HTML，30,633,135 字节 |
+| [QianTown-Toy.zip](QianTown-Toy.zip) | Toy 多文件 HTML5 游戏，18,744,739 字节，根目录含 `index.html` 与 `assets/` |
+| [numbered-town.html](numbered-town.html) | 若 Toy 要求单文件，使用这份内嵌素材的 HTML，26,418,857 字节 |
 | [QianTown-Toy.jpg](QianTown-Toy.jpg) | 游戏方形封面，1024 × 1024 |
 | [QianTown-90s.mp4](QianTown-90s.mp4) | B 站投稿原片，183,341,619 字节，90 秒，1920 × 1080，30 fps，H.264 + AAC，48 kHz 立体声 |
 | [横版封面](QianTown-Bilibili.jpg) · [4∶3 封面](QianTown-Bilibili-4x3.jpg) | 分别为 1920 × 1080 和 1440 × 1080，按投稿页比例选用 |

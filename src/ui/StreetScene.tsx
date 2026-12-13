@@ -158,8 +158,8 @@ export function StreetPlayback({ scenarioId, audio, houses, frames, notices }: {
   useEffect(() => {
     frameStart.current = performance.now();
     if (!frame?.speech || finished) return;
-    const speech = testimonyAudio(frame.speech);
-    return audio.playVoice(speech.clips, speech.text, () => setVoicedFrame(frameId));
+    const speech = testimonyAudio(frame.speech, frame.night);
+    return audio.playVoice(speech.clips, () => setVoicedFrame(frameId));
   }, [audio, frame, frameId, finished]);
   useEffect(() => {
     if (!frame?.routes.length || frame.dawn || finished) return;

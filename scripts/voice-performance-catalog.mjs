@@ -1,68 +1,93 @@
-import { legacyCatalog, visiting } from "./testimony-voice-catalog.mjs";
-import { speak } from "../src/game/speech.ts";
+// Collect dialogue from the same public log and camera cuts used in the game.
+import { intentPhrase, speak } from "../src/game/speech.ts";
 import { roleName } from "../src/game/roles.ts";
 import { voiceForRole, spokenDelivery, deliveryBeats, speechText } from "../src/game/testimony-voice.ts";
-import { deliveryVoices, roleLines, verdictLines, questionLine, sameClue } from "../src/game/voice-scenes.ts";
+import { deliveryVoices, roleLines, verdictLines, questions, sameClue, alternateLines } from "../src/game/voice-scenes.ts";
 import { inquiryFrames } from "../src/ui/street-replay.ts";
 
-const catalog = Object.fromEntries([...deliveryVoices, "town"].map(voice => [voice, {}]));
-function record(voice, line, mode = "line") {
-  if (line && !catalog[voice][line]) catalog[voice][line] = mode;
+const catalog = new Map();
+function record(voice, line, style = "line") {
+  const key = [voice, line].join("\n");
+  if (line && !catalog.has(key)) catalog.set(key, [voice, line, style]);
 }
-for (const [role, lines] of Object.entries(roleLines)) {
-  for (const line of lines) record(voiceForRole(role), line, "scene");
+const roles = Object.keys(roleLines);
+for (const [role, [open, farewell]] of Object.entries(roleLines)) {
+  record(voiceForRole(role), open, "intro");
+  record(voiceForRole(role), farewell, "farewell");
 }
-for (const line of Object.values(verdictLines)) record("town", line, "acting");
-record("town", questionLine, "acting");
-record("town", "啊！", "cry");
+for (const line of Object.values(verdictLines)) record("town", line, "verdict");
+for (const ask of questions) record("town", ask, "question");
 for (const voice of deliveryVoices) {
-  record(voice, sameClue, "acting");
-  const stayHome = spokenDelivery("我整晚没出门，没有访问任何人。", voice);
-  for (const beat of deliveryBeats(stayHome)) record(voice, beat, "scene");
-  for (let night = 1; night <= 24; night++) record(voice, speechText(`第${night}夜，`));
+  record(voice, sameClue, "sample");
+  for (const line of Object.values(alternateLines[voice] ?? {}).flat()) record(voice, line);
+  for (let night = 1; night <= 24; night++) record(voice, speechText(`第${night}夜，`), "night");
 }
-for (const [voice, base] of [["reporter","watcher"],["guard","inspector"],["neighbor","doctor"]]) {
-  for (const line of legacyCatalog[base]) record(voice,line);
-}
+
 const seatName = id => id + "号";
-function collect(role, night, kind) {
+function collect(role, kind, combine = false) {
   const voice = voiceForRole(role);
-  const statement = speak({ night, actorId: "0", formatRole: role, kind }, seatName);
+  const statement = speak({ night: 1, actorId: "0", formatRole: role, kind }, seatName);
   const frames = inquiryFrames({
-    kind: "inquiry", day: night, playerId: "0",
+    kind: "inquiry", day: 1, playerId: "0",
     text: `此人自称${roleName(role)}。\n${statement.text}`, testimony: [statement],
   });
   for (const { speech } of frames) {
     if (!speech) continue;
     const parts = deliveryBeats(spokenDelivery(speech.text, voice));
-    for (const beat of parts) record(voice, beat);
-    // 首夜的常见开场一口气念完，多句仍随证据分镜播放。
-    if (night === 1 && parts[0] === "第一晚，" && parts[1] && ["watch", "track", "journal", "inspect", "protect", "idle"].includes(kind.type)) {
-      record(voice, parts[0] + parts[1]);
+    for (const beat of parts) record(voice, beat, speech.question ? "answer" : "line");
+    if (combine && parts[0] === "第一晚，" && parts[1]) record(voice, parts[0] + parts[1]);
+  }
+}
+
+for (const role of roles) {
+  collect(role, { type: "idle" }, true);
+  collect(role, { type: "blocked", intent: "" });
+}
+collect("medium", { type: "medium-none" });
+collect("confirmer", { type: "confirm-idle" });
+collect("mafioso", { type: "suppress" });
+collect("mafioso", { type: "lurk" });
+collect("hunter", { type: "alert", on: false, kills: [] });
+collect("hunter", { type: "alert", on: true, kills: [] });
+collect("disguiser", { type: "disguise", target: "1", visited: false });
+for (const role of roles) {
+  collect("medium", { type: "medium", target: "1", role });
+  collect("confirmer", { type: "confirm", target: "1", role });
+}
+const plans = {
+  bellkeeper: "count", watcher: "watch", tracker: "track", journalist: "journal", doctor: "protect",
+  inspector: "inspect", sheriff: "sheriff", medium: "medium", bodyguard: "guard", confirmer: "confirm",
+  swapper: "swap", hunter: "alert", bounty: "bounty",
+};
+for (let i = 1; i <= 16; i++) {
+  const target = String(i), other = String(i % 16 + 1);
+  collect("bellkeeper", { type: "count", house: target, others: i - 1 });
+  collect("watcher", { type: "watch", house: target }, true);
+  collect("watcher", { type: "watch", house: target, visitor: other });
+  for (const tos of [[], [other]]) {
+    collect("tracker", { type: "track", target, tos });
+    collect("journalist", { type: "journal", target, tos }, true);
+  }
+  for (const outcome of ["none","stopped","died"]) collect("doctor", { type: "protect", target, outcome }, true);
+  for (const faction of ["town","neutral","evil"]) {
+    collect("inspector", { type: "inspect", target, faction }, true);
+    collect("bounty", { type: "bounty", target, faction, visited: false });
+    collect("bounty", { type: "bounty", target, faction, visited: true });
+    collect("bounty", { type: "bounty", target, faction, visited: true, visitedId: other });
+  }
+  for (const flag of [true, false]) {
+    collect("sheriff", { type: "sheriff", target, suspicious: flag });
+    collect("bodyguard", { type: "guard", target, intercepted: flag }, !flag);
+  }
+  collect("medium", { type: "medium-fail", target });
+  collect("medium", { type: "medium", target, role: "watcher" });
+  collect("confirmer", { type: "confirm", target, role: "watcher" });
+  collect("swapper", { type: "swap", a: target, b: other });
+  collect("hunter", { type: "alert", on: true, kills: [target, other] });
+  for (const [role, action] of Object.entries(plans)) {
+    for (const targets of [[target,other], []]) {
+      collect(role, { type: "blocked", intent: intentPhrase(action, targets, seatName) });
     }
   }
 }
-for (const role of Object.keys(roleLines)) collect(role, 1, { type: "idle" });
-for (let seat = 1; seat <= 16; seat++) {
-  collect("bellkeeper", 1, { type: "blocked", intent: `原计划数${seat}号家的来客` });
-  for (const role of ["roundsman", "bellkeeper"]) {
-    for (const intent of ["观察", "跟踪"]) collect(role, 1, { type: "blocked", intent: `原计划${intent}${seat}号` });
-  }
-}
-for (const [role, kinds] of visiting) {
-  for (const original of kinds) {
-    for (let seat = 1; seat <= 16; seat++) {
-      const replaceSeat = value => value === "5" ? String(seat) : value === "3" ? String(1 + seat % 16) : value;
-      const kind = Object.fromEntries(Object.entries(original).map(([key, value]) => [
-        key, Array.isArray(value) ? value.map(replaceSeat) : replaceSeat(value),
-      ]));
-      collect(role, 1, kind);
-    }
-  }
-}
-for (const voice of deliveryVoices) {
-  const stayHome = spokenDelivery("我整晚没出门，没有访问任何人。", voice);
-  record(voice, stayHome, "scene");
-  record(voice, "第一晚，" + stayHome, "scene");
-}
-console.log(JSON.stringify(catalog));
+console.log(JSON.stringify([...catalog.values()]));

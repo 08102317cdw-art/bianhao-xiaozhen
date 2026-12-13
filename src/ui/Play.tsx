@@ -278,9 +278,14 @@ export function Play({
     const entry = next.log.at(-1)!;
     if (inquiryShow) showTestimony(entry);
     else {
-      const dialogue = inquiryFrames(entry).flatMap(f => f.speech ? [testimonyAudio(f.speech)] : []);
-      stopNarration.current = audio.playVoice(dialogue.every(d => d.clips.length) ? dialogue.flatMap(d => d.clips) : [],
-        dialogue.map(d => d.text).join(" "), () => {});
+      const dialogue = inquiryFrames(entry).flatMap(f => {
+        if (!f.speech) return [];
+        const { clips } = testimonyAudio(f.speech, f.night);
+        if (clips.length) clips[clips.length - 1].pause = .32;
+        return [clips];
+      });
+      const complete = dialogue.every(clips => clips.length > 0);
+      stopNarration.current = audio.playVoice(complete ? dialogue.flat() : [], () => {});
     }
   }
 

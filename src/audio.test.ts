@@ -308,3 +308,58 @@ describe("chapter score", () => {
     await vi.waitFor(() => expect(starts[2]?.url).toContain("case-files"));
   });
 });
+
+describe("角色录音", () => {
+  it("按语气留白，跳过时淡出，旧回调不能截停下一句", async () => {
+    const graph = audioGraph();
+    const starts: number[][] = [];
+    const stops: number[] = [];
+    const fades: number[][] = [];
+    class DialogueContext extends graph.FakeContext {
+      override createGain() {
+        const node = super.createGain();
+        return { ...node, disconnect() {}, gain: { ...node.gain,
+          linearRampToValueAtTime: (...args: number[]) => { fades.push(args); },
+        } };
+      }
+      override createBufferSource() {
+        return { ...super.createBufferSource(), start: (...args: number[]) => { starts.push(args); },
+          stop: (when: number) => { stops.push(when); }, disconnect() {} };
+      }
+      decodeAudioData() { return Promise.resolve({ duration: 25 }); }
+    }
+    const context = new DialogueContext();
+    vi.stubGlobal("AudioContext", class { constructor() { return context; } });
+    vi.stubGlobal("window", { AudioContext, setTimeout, clearTimeout });
+    vi.stubGlobal("document", { hidden: false });
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(1) })));
+    const mixer = new TownAudio({ music: 0, effects: 100 });
+    const done = vi.fn();
+    const stop = mixer.playVoice([
+      { url: "question", start: 3, duration: 1.2, pause: .31 },
+      { url: "answer", start: 5, duration: 1.5, pause: 0 },
+    ], done);
+    await vi.waitFor(() => expect(starts).toHaveLength(2));
+    expect(starts[1][0] - starts[0][0]).toBeCloseTo(1.51);
+    context.currentTime = 1;
+    stop?.();
+    stop?.();
+    expect(fades).toContainEqual([0, 1.024]);
+    expect(stops).toEqual([1.026, 1.026]);
+    expect(done).not.toHaveBeenCalled();
+  });
+
+  it("音轨缺失时保留字幕，不切换到设备默认朗读声", async () => {
+    const { FakeContext } = audioGraph();
+    const speak = vi.fn();
+    vi.stubGlobal("window", { AudioContext: FakeContext, speechSynthesis: { speak }, setTimeout, clearTimeout });
+    vi.stubGlobal("AudioContext", FakeContext);
+    vi.stubGlobal("document", { hidden: false });
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
+    const done = vi.fn();
+    const mixer = new TownAudio({ music: 0, effects: 85 });
+    mixer.playVoice([{ url: "missing", start: 1, duration: 2, pause: 0 }], done);
+    await vi.waitFor(() => expect(done).toHaveBeenCalledOnce());
+    expect(speak).not.toHaveBeenCalled();
+  });
+});

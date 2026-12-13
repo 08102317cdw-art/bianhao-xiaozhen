@@ -1,98 +1,71 @@
 import type { TownAudio, VoiceClip } from "../audio.ts";
-import { deliveryBeats, speechText, spokenDelivery, voicePhrases } from "../game/testimony-voice.ts";
-import { questionLine, type DeliveryVoice } from "../game/voice-scenes.ts";
-import timings from "../assets/voices/timings.json";
+import { deliveryBeats, spokenDelivery } from "../game/testimony-voice.ts";
+import { alternateLines, questions, type DeliveryVoice } from "../game/voice-scenes.ts";
 import cast from "../assets/voices/cast.json";
-import { platformAsset } from "../platform.ts";
 import type { StreetFrame } from "./street-replay.ts";
 
-const localBanks = () => ({
-  watcher: new URL("../assets/voices/watcher.mp3", import.meta.url).href,
-  inspector: new URL("../assets/voices/inspector.mp3", import.meta.url).href,
-  doctor: new URL("../assets/voices/doctor.mp3", import.meta.url).href,
-  question: new URL("../assets/voices/question.mp3", import.meta.url).href,
-});
-const question = "等一下。你认得那个人吗？";
 type Cast = DeliveryVoice | "town";
 const castFiles = import.meta.glob<string>("../assets/voices/cast-*.mp3", { query: "?url", import: "default", eager: true });
 
+// Keep the index and its recordings together, even in the standalone and Astrocade builds.
 function take(voice: Cast, line: string, pause = 0): VoiceClip | undefined {
   const entries: Record<string, number[]> = cast[voice];
   const range = entries[line];
   if (!range) return;
-  if (range[2] === 2) {
-    const url = import.meta.env.MODE === "astrocade" ? platformAsset("town_cast_extra") : new URL("../assets/voices/cast-extra.mp3", import.meta.url).href;
-    return { url, start: range[0], duration: range[1], pause };
-  }
-  const bank = range[2] ? "town" : voice;
-  const url = import.meta.env.MODE === "astrocade" ? platformAsset(`town_cast_${bank}`) : castFiles[`../assets/voices/cast-${bank}.mp3`];
+  const bank = range[2] === 1 ? "town" : voice;
+  const url = castFiles[`../assets/voices/cast-${bank}.mp3`];
+  if (!url) return;
   return { url, start: range[0], duration: range[1], pause };
 }
 
 export function prepareSceneVoices(audio: TownAudio) {
-  const cry = take("town","啊！");
+  const cry = take("town", "啊！");
   if (cry) audio.preloadVoice(cry.url);
 }
 
 export function playSceneLine(audio: TownAudio, voice: Cast, text: string, done = () => {}) {
   const recorded = take(voice, text);
-  return audio.playVoice(recorded ? [recorded] : [], text === "啊！" ? "" : text, done);
+  return audio.playVoice(recorded ? [recorded] : [], done);
 }
 
-function breath(text: string, voice: DeliveryVoice) {
-  const duration = text.endsWith("……") ? .30 : text.endsWith("？") ? .21 : text.endsWith("，") ? .08 : .16;
-  return duration * (voice === "reporter" ? .82 : voice === "guard" ? 1.18 : 1);
+const pacing: Record<DeliveryVoice, number> = {
+  guard: 1.08, watcher: 1, inspector: 1.03, reporter: .90, doctor: 1.02, neighbor: .96,
+};
+
+function breath(line: string, next: string, voice: DeliveryVoice) {
+  // The mastering pass retains a little air on both sides of each recording.
+  if (line.endsWith("、")) return .08;
+  if (line.endsWith("，")) return (line.endsWith("晚，") ? .085 : .055) * pacing[voice];
+  if (next.startsWith("第")) return .38;
+  if (next.startsWith("他的真实") || next.startsWith("我查到")) return .23 * pacing[voice];
+  if (next.startsWith("可他")) return .3;
+  return .17 * pacing[voice];
 }
 
-function clip(voice: keyof typeof timings, text: string, pause: number): VoiceClip | undefined {
-  const index: Record<string, number[]> = timings[voice];
-  const range = index[text];
-  if (!range) return;
-  const url = import.meta.env.MODE === "astrocade" ? platformAsset(`town_testimony_${voice}`) : localBanks()[voice];
-  return { url, start: range[0], duration: range[1], pause };
-}
-
-function legacyClips(voice: keyof typeof timings, text: string) {
-  const phrases = voicePhrases(text);
-  for (let i = phrases.length - 1; i > 0; i--) {
-    const previous = phrases[i - 1];
-    const current = phrases[i];
-    const joined = previous.text + current.text;
-    if (previous.pause === .035 && clip(voice, joined, current.pause)) {
-      phrases.splice(i - 1, 2, { text: joined, pause: current.pause });
-    } else if (i > 1 && previous.pause === .035 && phrases[i - 2].pause === .035) {
-      const longer = phrases[i - 2].text + joined;
-      if (clip(voice, longer, current.pause)) {
-        phrases.splice(i - 2, 3, { text: longer, pause: current.pause });
-        i--;
-      }
-    }
-  }
-  return phrases.map((phrase) => clip(voice, phrase.text, phrase.pause));
-}
-
-export function testimonyAudio({ voice, text, question: asks }: NonNullable<StreetFrame["speech"]>) {
+export function testimonyAudio({ voice, text, question }: NonNullable<StreetFrame["speech"]>, night = 1) {
   const spoken = spokenDelivery(text, voice);
-  const beats = deliveryBeats(spoken);
-  if (beats.length > 1 && take(voice, spoken)) {
-    beats.splice(0, beats.length, spoken);
-  } else if (beats.length > 2 && take(voice, beats.slice(1).join(""))) {
-    beats.splice(1, beats.length - 1, beats.slice(1).join(""));
-  } else if (beats.length > 1 && take(voice, beats[0] + beats[1])) {
-    beats.splice(0, 2, beats[0] + beats[1]);
-  }
-  const oldVoice = voice === "watcher" || voice === "doctor" || voice === "inspector";
-  let parts = beats.flatMap(beat => {
-    const whole = take(voice, beat, breath(beat, voice));
-    if (whole) return [whole];
-    if (oldVoice) return legacyClips(voice, beat);
-    return voicePhrases(beat).map(p => take(voice, p.text, p.pause));
+  const turn = Math.max(0, night - 1);
+  const questionLine = questions[turn % questions.length];
+  const parts = deliveryBeats(spoken).map(line => {
+    const variants = alternateLines[voice]?.[line];
+    if (!variants) return line;
+    const version = turn % (variants.length + 1);
+    return version === 0 ? line : variants[version - 1];
   });
-  let transcript = spoken;
-  if (oldVoice && parts.some(part => !part)) {
-    parts = legacyClips(voice, text);
-    transcript = speechText(text);
+  const clips: VoiceClip[] = [];
+  if (question) {
+    const ask = take("town", questionLine, .31);
+    if (ask) clips.push(ask);
   }
-  if (asks) parts.unshift(take("town", questionLine, .24) ?? clip("question", question, .24));
-  return { clips: parts.every(p => p !== undefined) ? parts : [], text: (asks ? questionLine : "") + transcript };
+  for (let i = 0; i < parts.length; i++) {
+    // Prefer a single performance of the first night and action when available.
+    const pair = parts[i + 1] && take(voice, parts[i] + parts[i + 1]);
+    const clip = pair || take(voice, parts[i]);
+    // Unknown historic wording remains in the transcript. Never narrate partial evidence.
+    if (!clip) return { clips: [], text: spoken };
+    if (pair) i++;
+    clip.pause = breath(parts[i], parts[i + 1] ?? "", voice);
+    clips.push(clip);
+  }
+  return { clips, text: (question ? questionLine : "") + parts.join("") };
 }
